@@ -117,7 +117,7 @@ def test_all_in_raise_and_call_conserve_chips():
     state.deal_hole("KcKd")
 
     acting_player = state.actor_index
-    maximum_raise_to = state.max_completion_bet_or_raising_to_amount
+    maximum_raise_to = state.max_completion_betting_or_raising_to_amount
     assert maximum_raise_to is not None
     assert state.can_complete_bet_or_raise_to(maximum_raise_to)
 
