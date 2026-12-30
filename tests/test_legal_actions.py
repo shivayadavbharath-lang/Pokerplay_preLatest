@@ -189,6 +189,9 @@ def test_three_way_side_pots_are_awarded_only_to_eligible_players():
     state.complete_bet_or_raise_to(200)
     state.check_or_call()
     state.check_or_call()
+    street_index = state.street_index
+    while state.actor_index is not None and state.street_index == street_index:
+        state.check_or_call()
 
     assert tuple(state.pot_amounts) == (150, 100)
     assert tuple(pot.player_indices for pot in state.pots) == ((0, 1, 2), (1, 2))
