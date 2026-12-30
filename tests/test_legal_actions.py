@@ -205,4 +205,4 @@ def test_three_way_side_pots_are_awarded_only_to_eligible_players():
     assert state.stacks == [150, 100, 100]
     assert state.total_pot_amount == 0
     assert sum(state.stacks) == 350
-\n
+
