@@ -1,7 +1,7 @@
-"""PokerKit-backed poker state creation.
+"""PokerKit-backed poker state creation and action adapter.
 
-PokerKit owns the game state and rules. This module only configures a
-No-Limit Texas Hold'em hand; it does not implement betting rules itself.
+PokerKit owns all betting, turn order, legal-action, pot and settlement rules.
+This module only validates requests against PokerKit and translates UI actions.
 """
 
 from pokerkit import Automation, Mode, NoLimitTexasHoldem
@@ -42,3 +42,64 @@ def create_holdem_state(
         player_count,
         mode=Mode.CASH_GAME,
     )
+
+
+def apply_player_action(state, action: str, amount: int | None = None) -> None:
+    """Apply one player action through PokerKit's public state operations.
+
+    For raise_to, amount is the total target contribution for the current
+    betting round, matching PokerKit's complete_bet_or_raise_to API.
+    """
+    if action == "fold":
+        if amount is not None:
+            raise ValueError("fold does not accept an amount")
+        if not state.can_fold():
+            raise ValueError("fold is not legal in the current PokerKit state")
+        state.fold()
+        return
+
+    if action in ("check", "call"):
+        if amount is not None:
+            raise ValueError("check/call does not accept an amount")
+        if not state.can_check_or_call():
+            raise ValueError("check/call is not legal in the current PokerKit state")
+        state.check_or_call()
+        return
+
+    if action == "raise_to":
+        if amount is None or amount <= 0:
+            raise ValueError("raise_to requires a positive target amount")
+        if not state.can_complete_bet_or_raise_to(amount):
+            raise ValueError("raise_to amount is not legal in the current PokerKit state")
+        state.complete_bet_or_raise_to(amount)
+        return
+
+    raise ValueError("unsupported action; use fold, check, call, or raise_to")
+
+
+def get_public_hand_state(state) -> dict:
+    """Return public table state without exposing any player's private cards."""
+    actor_index = state.actor_index
+    can_check_or_call = state.can_check_or_call()
+    can_fold = state.can_fold()
+    can_raise = state.can_complete_bet_or_raise_to()
+
+    result = {
+        "status": "active" if state.status else "complete",
+        "actor_index": actor_index,
+        "stacks": list(state.stacks),
+        "board": [str(card) for card in state.board_cards],
+        "pot_amounts": list(state.pot_amounts),
+        "total_pot": state.total_pot_amount,
+        "legal_actions": {
+            "fold": can_fold,
+            "check_or_call": can_check_or_call,
+            "raise_to": can_raise,
+        },
+    }
+    if can_raise:
+        result["raise_to"] = {
+            "minimum": state.min_completion_betting_or_raising_to_amount,
+            "maximum": state.max_completion_betting_or_raising_to_amount,
+        }
+    return result
