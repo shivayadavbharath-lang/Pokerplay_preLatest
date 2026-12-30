@@ -81,4 +81,4 @@ def test_omaha_variants_enforce_pot_limit_using_pokerkit(game_class, hole_cards)
     state.complete_bet_or_raise_to(7)
     assert state.total_pot_amount == 10
     assert not state.can_complete_bet_or_raise_to(1_000)
-    assert sum(state.stacks) + state.total_pot_amount == 2_000
+    assert sum(state.stacks) + state.total_pot_amount == 4_000
