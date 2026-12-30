@@ -129,3 +129,28 @@ def test_all_in_raise_and_call_conserve_chips():
     state.check_or_call()
     assert state.total_pot_amount == 200
     assert sum(state.stacks) + state.total_pot_amount == 200
+
+def test_board_play_ties_split_the_pot_and_conserve_chips():
+    """When the board is the best five-card hand, PokerKit splits the pot."""
+    state = dealt_heads_up()
+
+    state.check_or_call()
+    state.check_or_call()
+    state.burn_card("??")
+    state.deal_board("AhKhQh")
+    state.check_or_call()
+    state.check_or_call()
+    state.burn_card("??")
+    state.deal_board("Jh")
+    state.check_or_call()
+    state.check_or_call()
+    state.burn_card("??")
+    state.deal_board("Th")
+    state.check_or_call()
+    state.check_or_call()
+
+    assert state.status is False
+    assert state.stacks == [1_000, 1_000]
+    assert state.total_pot_amount == 0
+    assert sum(state.stacks) == 2_000
+
