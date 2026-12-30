@@ -73,7 +73,7 @@ def test_omaha_variants_enforce_pot_limit_using_pokerkit(game_class, hole_cards)
         (1, 2),
         2,
         1_000,
-        2,
+        4,
     )
 
     assert state.total_pot_amount == 3
