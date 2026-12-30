@@ -68,3 +68,83 @@ def test_two_player_hand_completes_all_streets_and_settles_chips():
     assert len(state.board_cards) == 5
     assert sum(state.stacks) == 2_000
     assert state.total_pot_amount == 0
+
+
+def test_raise_reraise_call_then_fold_settles_hand():
+    """PokerKit validates raise sizing, calls, fold, and automatic settlement."""
+    state = create_holdem_state(player_count=2, starting_stack=1_000)
+    state.deal_hole("AsAd")
+    state.deal_hole("KcKd")
+
+    state.complete_bet_or_raise_to(30)
+    state.complete_bet_or_raise_to(90)
+    state.check_or_call()
+
+    state.burn_card("??")
+    state.deal_board("2c3d4h")
+    state.fold()
+
+    assert state.status is False
+    assert state.total_pot_amount == 0
+    assert sum(state.stacks) == 2_000
+
+
+def test_all_in_call_keeps_chip_conservation():
+    """Both players can commit their full stacks and PokerKit settles the pot."""
+    state = create_holdem_state(
+        player_count=2,
+        starting_stack=100,
+        small_blind=5,
+        big_blind=10,
+    )
+    state.deal_hole("AsAd")
+    state.deal_hole("KcKd")
+
+    state.complete_bet_or_raise_to(100)
+    state.check_or_call()
+
+    assert state.total_pot_amount == 200
+    assert sum(state.stacks) + state.total_pot_amount == 200
+
+
+def test_three_player_all_in_creates_main_and_side_pots():
+    """Unequal all-in stacks produce PokerKit main and side pots."""
+    state = create_holdem_state(
+        player_count=3,
+        starting_stack=100,
+        small_blind=5,
+        big_blind=10,
+    )
+    # Recreate with unequal stacks while keeping PokerKit as the rules engine.
+    from pokerkit import Automation, Mode, NoLimitTexasHoldem
+
+    state = NoLimitTexasHoldem.create_state(
+        (
+            Automation.ANTE_POSTING,
+            Automation.BET_COLLECTION,
+            Automation.BLIND_OR_STRADDLE_POSTING,
+            Automation.HOLE_CARDS_SHOWING_OR_MUCKING,
+            Automation.HAND_KILLING,
+            Automation.CHIPS_PUSHING,
+            Automation.CHIPS_PULLING,
+        ),
+        True,
+        0,
+        (5, 10),
+        10,
+        (50, 100, 200),
+        3,
+        mode=Mode.CASH_GAME,
+    )
+    state.deal_hole("AsAd")
+    state.deal_hole("KcKd")
+    state.deal_hole("QsQd")
+
+    state.complete_bet_or_raise_to(200)
+    state.check_or_call()
+    state.check_or_call()
+
+    pot_amounts = tuple(state.pot_amounts)
+    assert pot_amounts == (150, 100)
+    assert tuple(pot.player_indices for pot in state.pots) == ((0, 1, 2), (1, 2))
+    assert sum(state.stacks) + sum(pot_amounts) == 350
