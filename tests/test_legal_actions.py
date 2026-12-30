@@ -168,6 +168,8 @@ def test_three_way_side_pots_are_awarded_only_to_eligible_players():
             Automation.ANTE_POSTING,
             Automation.BET_COLLECTION,
             Automation.BLIND_OR_STRADDLE_POSTING,
+            Automation.CARD_BURNING,
+            Automation.BOARD_DEALING,
             Automation.HOLE_CARDS_SHOWING_OR_MUCKING,
             Automation.HAND_KILLING,
             Automation.CHIPS_PUSHING,
@@ -177,7 +179,7 @@ def test_three_way_side_pots_are_awarded_only_to_eligible_players():
         0,
         (5, 10),
         10,
-        (50, 100, 400),
+        (50, 100, 200),
         3,
         mode=Mode.CASH_GAME,
     )
@@ -185,27 +187,14 @@ def test_three_way_side_pots_are_awarded_only_to_eligible_players():
     state.deal_hole("KcKd")
     state.deal_hole("QsQd")
 
-    # The 200-chip player makes the largest wager; shorter stacks are all-in.
+    # The short stacks go all-in; PokerKit automatically runs out the board.
     state.complete_bet_or_raise_to(200)
     state.check_or_call()
     state.check_or_call()
-    street_index = state.street_index
-    while state.actor_index is not None and state.street_index == street_index:
-        state.check_or_call()
 
     assert tuple(state.pot_amounts) == (150, 100)
     assert tuple(pot.player_indices for pot in state.pots) == ((0, 1, 2), (1, 2))
-
-    # Run out a board where AA wins the main pot and KK wins the side pot.
-    state.burn_card("??")
-    state.deal_board("2c3d4h")
-    state.burn_card("??")
-    state.deal_board("5s")
-    state.burn_card("??")
-    state.deal_board("9c")
-
     assert state.status is False
-    assert state.stacks == [150, 100, 300]
+    assert state.stacks == [150, 100, 100]
     assert state.total_pot_amount == 0
-    assert sum(state.stacks) == 550
-
+    assert sum(state.stacks) == 350
