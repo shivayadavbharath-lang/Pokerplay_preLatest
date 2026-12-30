@@ -194,11 +194,8 @@ def test_three_way_side_pots_are_awarded_only_to_eligible_players():
     assert tuple(pot.player_indices for pot in state.pots) == ((0, 1, 2), (1, 2))
 
     # Run out a board where AA wins the main pot and KK wins the side pot.
-    state.burn_card("??")
     state.deal_board("2c3d4h")
-    state.burn_card("??")
     state.deal_board("5s")
-    state.burn_card("??")
     state.deal_board("9c")
 
     assert state.status is False
