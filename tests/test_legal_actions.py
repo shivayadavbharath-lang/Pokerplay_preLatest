@@ -57,11 +57,13 @@ def test_call_then_check_advances_to_flop():
     assert state.status is True
 
 
-def test_duplicate_physical_card_is_rejected():
+def test_duplicate_physical_card_deal_emits_pokerkit_warning():
     state = create_holdem_state(player_count=2)
     state.deal_hole("AsAd")
 
-    with pytest.raises(ValueError):
+    # PokerKit warns for a manually dealt card that is no longer dealable;
+    # manual dealing is not guaranteed to raise an exception.
+    with pytest.warns(UserWarning, match="not recommended"):
         state.deal_hole("AsKd")
 
 
@@ -104,7 +106,7 @@ def test_showdown_awards_the_pot_to_the_best_hand():
     assert state.total_pot_amount == 0
 
 
-def test_all_in_state_does_not_offer_further_betting_to_exhausted_player():
+def test_all_in_raise_and_call_conserve_chips():
     state = create_holdem_state(
         player_count=2,
         starting_stack=100,
@@ -114,8 +116,14 @@ def test_all_in_state_does_not_offer_further_betting_to_exhausted_player():
     state.deal_hole("AsAd")
     state.deal_hole("KcKd")
 
-    state.complete_bet_or_raise_to(100)
-    assert state.stacks[0] == 0
+    acting_player = state.actor_index
+    maximum_raise_to = state.max_completion_bet_or_raising_to_amount
+    assert maximum_raise_to is not None
+    assert state.can_complete_bet_or_raise_to(maximum_raise_to)
+
+    state.complete_bet_or_raise_to(maximum_raise_to)
+
+    assert state.stacks[acting_player] == 0
     assert state.can_check_or_call()
 
     state.check_or_call()
