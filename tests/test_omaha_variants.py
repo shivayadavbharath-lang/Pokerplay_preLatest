@@ -32,7 +32,7 @@ class PotLimitOmahaFiveCardHoldem(PotLimitOmahaHoldem):
 @pytest.mark.parametrize(
     ("game_class", "hole_cards"),
     [
-        (PotLimitOmahaHoldem, "AsKsQsJsTs"),
+        (PotLimitOmahaHoldem, "AsKsQsJs"),
         (PotLimitOmahaFiveCardHoldem, "AsKsQsJsTs"),
     ],
     ids=("plo4", "plo5"),
@@ -65,7 +65,7 @@ def test_omaha_variant_deals_configured_number_of_hole_cards(game_class, hole_ca
 )
 def test_omaha_variants_enforce_pot_limit_using_pokerkit(game_class, hole_cards):
     state = game_class.create_state(
-        tuple(Automation),
+        MANUAL_OMAHA_AUTOMATIONS,
         True,
         0,
         (1, 2),
