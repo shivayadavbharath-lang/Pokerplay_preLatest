@@ -64,8 +64,10 @@ def test_omaha_variant_deals_configured_number_of_hole_cards(game_class, hole_ca
     ids=("plo4", "plo5"),
 )
 def test_omaha_variants_enforce_pot_limit_using_pokerkit(game_class, hole_cards):
+    # PokerKit's own PLO regression vector uses a 3-chip opening pot and
+    # verifies the maximum pot-limit raise-to amount is 7.
     state = game_class.create_state(
-        MANUAL_OMAHA_AUTOMATIONS,
+        tuple(Automation),
         True,
         0,
         (1, 2),
@@ -73,8 +75,6 @@ def test_omaha_variants_enforce_pot_limit_using_pokerkit(game_class, hole_cards)
         1_000,
         2,
     )
-    for cards in hole_cards:
-        state.deal_hole(cards)
 
     assert state.total_pot_amount == 3
     assert state.can_complete_bet_or_raise_to(7)
