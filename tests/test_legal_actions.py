@@ -168,6 +168,8 @@ def test_three_way_side_pots_are_awarded_only_to_eligible_players():
             Automation.ANTE_POSTING,
             Automation.BET_COLLECTION,
             Automation.BLIND_OR_STRADDLE_POSTING,
+            Automation.CARD_BURNING,
+            Automation.BOARD_DEALING,
             Automation.HOLE_CARDS_SHOWING_OR_MUCKING,
             Automation.HAND_KILLING,
             Automation.CHIPS_PUSHING,
