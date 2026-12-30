@@ -1,0 +1,9 @@
+[project]
+name = "pokerplay-premium"
+version = "0.1.0"
+description = "PokerPlay backend powered by PokerKit"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
