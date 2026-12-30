@@ -154,3 +154,55 @@ def test_board_play_ties_split_the_pot_and_conserve_chips():
     assert state.total_pot_amount == 0
     assert sum(state.stacks) == 2_000
 
+
+def test_three_way_side_pots_are_awarded_only_to_eligible_players():
+    """A short-stack winner takes the main pot; a deeper stack wins the side pot."""
+    from pokerkit import (
+        Automation,
+        Mode,
+        NoLimitTexasHoldem,
+    )
+
+    state = NoLimitTexasHoldem.create_state(
+        (
+            Automation.ANTE_POSTING,
+            Automation.BET_COLLECTION,
+            Automation.BLIND_OR_STRADDLE_POSTING,
+            Automation.HOLE_CARDS_SHOWING_OR_MUCKING,
+            Automation.HAND_KILLING,
+            Automation.CHIPS_PUSHING,
+            Automation.CHIPS_PULLING,
+        ),
+        True,
+        0,
+        (5, 10),
+        10,
+        (50, 100, 200),
+        3,
+        mode=Mode.CASH_GAME,
+    )
+    state.deal_hole("AsAd")
+    state.deal_hole("KcKd")
+    state.deal_hole("QsQd")
+
+    # The 200-chip player makes the largest wager; shorter stacks are all-in.
+    state.complete_bet_or_raise_to(200)
+    state.check_or_call()
+    state.check_or_call()
+
+    assert tuple(state.pot_amounts) == (150, 100)
+    assert tuple(pot.player_indices for pot in state.pots) == ((0, 1, 2), (1, 2))
+
+    # Run out a board where AA wins the main pot and KK wins the side pot.
+    state.burn_card("??")
+    state.deal_board("2c3d4h")
+    state.burn_card("??")
+    state.deal_board("5s")
+    state.burn_card("??")
+    state.deal_board("9c")
+
+    assert state.status is False
+    assert state.stacks == [150, 100, 100]
+    assert state.total_pot_amount == 0
+    assert sum(state.stacks) == 350
+\n
