@@ -9,6 +9,7 @@ import pytest
 
 from pokerkit import (
     Automation,
+    OmahaHoldemHand,
     PotLimitOmahaHoldem,
 )
 
@@ -82,3 +83,22 @@ def test_omaha_variants_enforce_pot_limit_using_pokerkit(game_class, hole_cards)
     assert state.total_pot_amount == 10
     assert not state.can_complete_bet_or_raise_to(1_000)
     assert sum(state.stacks) + state.total_pot_amount == 4_000
+
+@pytest.mark.parametrize(
+    ("game_class", "hole_cards"),
+    [
+        (PotLimitOmahaHoldem, "6c7c8c9c"),
+        (PotLimitOmahaFiveCardHoldem, "6c7c8c9c2d"),
+    ],
+    ids=("plo4", "plo5"),
+)
+def test_omaha_evaluator_uses_exactly_two_hole_and_three_board_cards(
+    game_class, hole_cards
+):
+    # PokerKit's published OmahaHoldemHand.from_game example: the evaluator
+    # must select two private cards and three community cards, not Texas
+    # Hold'em's best five from all available cards.
+    hand = OmahaHoldemHand.from_game(hole_cards, "8s9sTc")
+
+    assert hand == OmahaHoldemHand("6c7c8s9sTc")
+    assert game_class.hole_dealing_count in (4, 5)
