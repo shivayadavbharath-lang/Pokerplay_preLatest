@@ -1,0 +1,71 @@
+"""PokerKit Omaha regression coverage for four- and five-card variants.
+
+PokerKit 0.7.9 ships PotLimitOmahaHoldem with four hole cards. PLO5 is
+configured by specializing PokerKit's Omaha game class; the betting and
+Omaha hand evaluator remain PokerKit's.
+"""
+
+import pytest
+
+from pokerkit import Automation, PotLimitOmahaHoldem
+
+
+class PotLimitOmahaFiveCardHoldem(PotLimitOmahaHoldem):
+    """PLO5 configuration using PokerKit's Omaha implementation."""
+
+    hole_dealing_count = 5
+
+
+@pytest.mark.parametrize(
+    ("game_class", "hole_cards"),
+    [
+        (PotLimitOmahaHoldem, "AsKsQsJsTs"),
+        (PotLimitOmahaFiveCardHoldem, "AsKsQsJsTs"),
+    ],
+    ids=("plo4", "plo5"),
+)
+def test_omaha_variant_deals_configured_number_of_hole_cards(game_class, hole_cards):
+    state = game_class.create_state(
+        tuple(Automation),
+        True,
+        0,
+        (1, 2),
+        2,
+        1_000,
+        2,
+    )
+
+    state.deal_hole(hole_cards)
+
+    assert len(state.operations[-1].cards) == game_class.hole_dealing_count
+    assert state.total_pot_amount == 3
+    assert sum(state.stacks) + state.total_pot_amount == 2_000
+
+
+@pytest.mark.parametrize(
+    ("game_class", "hole_cards"),
+    [
+        (PotLimitOmahaHoldem, ("AsKsQsJs", "AhKhQhJh")),
+        (PotLimitOmahaFiveCardHoldem, ("AsKsQsJsTs", "AhKhQhJhTh")),
+    ],
+    ids=("plo4", "plo5"),
+)
+def test_omaha_variants_enforce_pot_limit_using_pokerkit(game_class, hole_cards):
+    state = game_class.create_state(
+        tuple(Automation),
+        True,
+        0,
+        (1, 2),
+        2,
+        1_000,
+        2,
+    )
+    for cards in hole_cards:
+        state.deal_hole(cards)
+
+    assert state.total_pot_amount == 3
+    assert state.can_complete_bet_or_raise_to(7)
+    state.complete_bet_or_raise_to(7)
+    assert state.total_pot_amount == 10
+    assert not state.can_complete_bet_or_raise_to(1_000)
+    assert sum(state.stacks) + state.total_pot_amount == 2_000
