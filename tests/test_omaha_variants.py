@@ -7,7 +7,20 @@ Omaha hand evaluator remain PokerKit's.
 
 import pytest
 
-from pokerkit import Automation, PotLimitOmahaHoldem
+from pokerkit import (
+    Automation,
+    PotLimitOmahaHoldem,
+)
+
+MANUAL_OMAHA_AUTOMATIONS = (
+    Automation.ANTE_POSTING,
+    Automation.BET_COLLECTION,
+    Automation.BLIND_OR_STRADDLE_POSTING,
+    Automation.HOLE_CARDS_SHOWING_OR_MUCKING,
+    Automation.HAND_KILLING,
+    Automation.CHIPS_PUSHING,
+    Automation.CHIPS_PULLING,
+)
 
 
 class PotLimitOmahaFiveCardHoldem(PotLimitOmahaHoldem):
@@ -26,7 +39,7 @@ class PotLimitOmahaFiveCardHoldem(PotLimitOmahaHoldem):
 )
 def test_omaha_variant_deals_configured_number_of_hole_cards(game_class, hole_cards):
     state = game_class.create_state(
-        tuple(Automation),
+        MANUAL_OMAHA_AUTOMATIONS,
         True,
         0,
         (1, 2),
