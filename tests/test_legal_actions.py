@@ -177,7 +177,7 @@ def test_three_way_side_pots_are_awarded_only_to_eligible_players():
         0,
         (5, 10),
         10,
-        (50, 100, 200),
+        (50, 100, 400),
         3,
         mode=Mode.CASH_GAME,
     )
@@ -202,7 +202,7 @@ def test_three_way_side_pots_are_awarded_only_to_eligible_players():
     state.deal_board("9c")
 
     assert state.status is False
-    assert state.stacks == [150, 100, 100]
+    assert state.stacks == [150, 100, 300]
     assert state.total_pot_amount == 0
-    assert sum(state.stacks) == 350
+    assert sum(state.stacks) == 550
 
