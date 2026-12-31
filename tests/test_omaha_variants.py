@@ -126,7 +126,11 @@ def test_plo4_and_plo5_game_states_evaluate_and_settle_showdown(
         1_000,
         2,
     )
+    # PokerKit determines the first dealee from button position; do not
+    # assume player index 0 receives the first dealt hand.
+    player_one_index = state.hole_dealee_index
     state.deal_hole(player_one_hole)
+    player_two_index = state.hole_dealee_index
     state.deal_hole(player_two_hole)
 
     # Complete pre-flop and all three post-flop betting rounds.
@@ -139,6 +143,6 @@ def test_plo4_and_plo5_game_states_evaluate_and_settle_showdown(
         state.check_or_call()
 
     assert state.status is False
-    assert state.stacks[0] > state.stacks[1]
+    assert state.stacks[player_one_index] > state.stacks[player_two_index]
     assert sum(state.stacks) == 2_000
     assert state.total_pot_amount == 0
