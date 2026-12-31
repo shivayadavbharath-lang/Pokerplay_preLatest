@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.engine import create_holdem_state
+from app.engine import create_holdem_state, create_manual_holdem_state
 
 
 def dealt_heads_up(starting_stack=1_000):
@@ -60,7 +60,7 @@ def test_call_then_check_advances_to_flop():
 
 
 def test_duplicate_physical_card_deal_emits_pokerkit_warning():
-    state = create_holdem_state(player_count=2)
+    state = create_manual_holdem_state(player_count=2)
     state.deal_hole("AsAd")
 
     # PokerKit warns for a manually dealt card that is no longer dealable;
@@ -109,7 +109,7 @@ def test_showdown_awards_the_pot_to_the_best_hand():
 
 
 def test_all_in_raise_and_call_conserve_chips():
-    state = create_holdem_state(
+    state = create_manual_holdem_state(
         player_count=2,
         starting_stack=100,
         small_blind=5,
