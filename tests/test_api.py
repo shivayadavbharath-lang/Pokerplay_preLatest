@@ -29,6 +29,30 @@ def test_health_reports_pokerkit_engine():
     assert response.json()["engine"] == "PokerKit"
 
 
+def test_active_table_discovery_lists_open_seats_without_private_cards():
+    first = client.post(
+        "/hands",
+        json={"variant": "PLO4", "player_count": 2, "table_capacity": 9},
+    ).json()
+    second = client.post(
+        "/hands",
+        json={"variant": "PLO5", "player_count": 2, "table_capacity": 10},
+    ).json()
+
+    response = client.get("/tables")
+
+    assert response.status_code == 200
+    tables = response.json()["tables"]
+    by_id = {table["table_id"]: table for table in tables}
+    assert first["hand_id"] in by_id
+    assert second["hand_id"] in by_id
+    assert by_id[first["hand_id"]]["variant"] == "PLO4"
+    assert by_id[first["hand_id"]]["players_seated"] == 2
+    assert by_id[first["hand_id"]]["available_seats"] == list(range(2, 9))
+    assert by_id[second["hand_id"]]["table_capacity"] == 10
+    assert "hole_cards" not in by_id[first["hand_id"]]
+
+
 def test_create_hand_returns_seat_tokens_and_public_state():
     hand = create_two_player_hand()
 
