@@ -93,7 +93,56 @@ def create_manual_holdem_state(
     big_blind: int = 10,
 ):
     """Create a deterministic manual-dealing state for engine regression tests."""
-    return _create_holdem_state(
+    return _create_state(
+        NoLimitTexasHoldem,
+        player_count,
+        starting_stack,
+        small_blind,
+        big_blind,
+        MANUAL_DEALING_AUTOMATIONS,
+    )
+
+
+def create_omaha_state(
+    variant: str = "PLO4",
+    player_count: int = 2,
+    starting_stack: int = 1_000,
+    small_blind: int = 5,
+    big_blind: int = 10,
+):
+    """Create an automatically dealt PokerKit pot-limit Omaha state."""
+    game_class = {
+        "PLO4": PotLimitOmahaHoldem,
+        "PLO5": PotLimitOmahaFiveCardHoldem,
+    }.get(variant)
+    if game_class is None:
+        raise ValueError("variant must be PLO4 or PLO5")
+    return _create_state(
+        game_class,
+        player_count,
+        starting_stack,
+        small_blind,
+        big_blind,
+        DEFAULT_AUTOMATIONS,
+    )
+
+
+def create_manual_omaha_state(
+    variant: str = "PLO4",
+    player_count: int = 2,
+    starting_stack: int = 1_000,
+    small_blind: int = 5,
+    big_blind: int = 10,
+):
+    """Create a manual-dealing Omaha state for deterministic regression tests."""
+    game_class = {
+        "PLO4": PotLimitOmahaHoldem,
+        "PLO5": PotLimitOmahaFiveCardHoldem,
+    }.get(variant)
+    if game_class is None:
+        raise ValueError("variant must be PLO4 or PLO5")
+    return _create_state(
+        game_class,
         player_count,
         starting_stack,
         small_blind,
