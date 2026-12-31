@@ -309,3 +309,40 @@ def test_table_chat_limits_message_length():
 
     assert response["type"] == "error"
     assert "120 characters" in response["detail"]
+
+
+
+@pytest.mark.parametrize(
+    ("variant", "hole_card_count"),
+    [("PLO4", 4), ("PLO5", 5)],
+)
+def test_hand_api_creates_automatic_omaha_variants(variant, hole_card_count):
+    response = client.post(
+        "/hands",
+        json={
+            "variant": variant,
+            "player_count": 2,
+            "starting_stack": 1_000,
+            "small_blind": 5,
+            "big_blind": 10,
+            "table_capacity": 9,
+        },
+    )
+
+    assert response.status_code == 200
+    hand = response.json()
+    actor = hand["state"]["actor_index"]
+    token = hand["seat_tokens"][str(actor)]
+    view = client.get(
+        f"/hands/{hand['hand_id']}/view",
+        headers={"X-Seat-Token": token},
+    )
+
+    assert hand["variant"] == variant
+    assert view.status_code == 200
+    assert len(view.json()["hole_cards"]) == hole_card_count
+
+
+def test_hand_api_rejects_unsupported_game_variant():
+    response = client.post("/hands", json={"variant": "OMAHA"})
+    assert response.status_code == 422
