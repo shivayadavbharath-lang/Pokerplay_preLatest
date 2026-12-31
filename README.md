@@ -16,18 +16,27 @@ The old repositories, Render services, and databases are not modified.
   - `GET /hands/{hand_id}` — public state only
   - `GET /hands/{hand_id}/view` — own cards, using `X-Seat-Token`
   - `POST /hands/{hand_id}/actions` — turn-checked player action
+- React/Vite mobile-first table UI connected to the development API.
+- UI includes a responsive 9/10-seat layout, private-card display, board cards,
+  PokerKit-driven action availability, raise presets/custom raise-to, and a
+  local-only chat bubble preview.
 - PokerKit regression coverage for NLHE betting, all-ins, side pots, short raises,
   odd chips, showdown, PLO4, and the PLO5 specialization.
 
-## Development-only limitation
+## Development-only limitations
 
 Hand sessions and seat tokens are currently held in process memory. They are
 intended for local API/UI integration tests only. Restarting the process clears
 hands, and this is not yet a secure multi-user production authentication system.
-Do not deploy until durable persistence, real account/seat authentication,
-multi-device synchronization, and the remaining security checks are implemented.
+The UI's open-seat Sit affordance and chat are previews; seat admission, waiting
+lists, synchronized chat, dealer-button positioning, and owner/player dashboards
+are not yet connected. Do not deploy until durable persistence, real account/seat
+authentication, multi-device synchronization, and the remaining security checks
+are implemented.
 
 ## Local setup
+
+Backend:
 
 ```bash
 python -m venv .venv
@@ -37,6 +46,18 @@ pytest -q
 uvicorn app.main:app --reload
 ```
 
+Frontend (in a second terminal):
+
+```bash
+cd web
+npm install
+npm run dev
+```
+
+Set `VITE_API_BASE_URL` if the backend is not running at
+`http://localhost:8000`. Set `FRONTEND_ORIGINS` on the API to the exact
+frontend origins allowed to call it.
+
 ## Architecture rule
 
 PokerPlay must not duplicate poker betting, turn order, legal actions, hand
@@ -45,8 +66,11 @@ PokerKit. The application layer adapts PokerKit state/actions to the API and UI.
 
 ## Next phases
 
-1. Complete backend API, persistence, and multi-player synchronization.
-2. Build the mobile-first PokerPlay table UI around the API.
-3. Test the full player/owner flows across multiple devices.
-4. Deploy to a new Render service only after verification. Existing Render
+1. Replace in-memory sessions and development seat tokens with durable storage
+   and authenticated player identity.
+2. Implement real seat admission/waiting lists, dealer position, and synchronized
+   chat.
+3. Build owner/player dashboards and full table lifecycle.
+4. Test the full player/owner flows across multiple devices.
+5. Deploy to a new Render service only after verification. Existing Render
    resources must remain untouched.
