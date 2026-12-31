@@ -198,6 +198,10 @@ export default function App() {
           <span>{view ? `${view.total_pot ?? 0} pot` : "Connecting…"}</span>
         </div>
         <div className="top-actions">
+          <div className="capacity-switch" aria-label="Table capacity">
+            <button className={capacity === 9 ? "active" : ""} onClick={() => setCapacity(9)}>9 seats</button>
+            <button className={capacity === 10 ? "active" : ""} onClick={() => setCapacity(10)}>10 seats</button>
+          </div>
           <label className="seat-picker">
             <span>VIEW SEAT</span>
             <select value={selectedSeat} onChange={(event) => chooseSeat(event.target.value)} disabled={!hand}>
@@ -256,6 +260,7 @@ export default function App() {
                 <div className="avatar">{active ? (index === Number(selectedSeat) ? "YOU" : "P" + (index + 1)) : "+"}</div>
                 <div className="seat-name">{active ? (selected ? "You" : `Player ${index + 1}`) : "Open seat"}</div>
                 <div className="seat-stack">{active ? (stack ?? "—") : "—"}</div>
+                {!active && <div className="sit-tag">SIT</div>}
                 {active && <div className="seat-status">{acting ? "TO ACT" : selected ? "YOUR SEAT" : "SEATED"}</div>}
               </button>
               {active && (
