@@ -1,6 +1,6 @@
 import pytest
 
-from app.engine import create_holdem_state
+from app.engine import create_holdem_state, create_manual_holdem_state
 
 
 def test_creates_two_player_holdem_state_and_posts_blinds():
@@ -39,7 +39,7 @@ def test_rejects_invalid_stack_or_blind_configuration(
 
 def test_two_player_hand_completes_all_streets_and_settles_chips():
     """Exercise a deterministic check-through hand using PokerKit operations."""
-    state = create_holdem_state(player_count=2, starting_stack=1_000)
+    state = create_manual_holdem_state(player_count=2, starting_stack=1_000)
 
     state.deal_hole("AsAd")
     state.deal_hole("KcKd")
@@ -72,7 +72,7 @@ def test_two_player_hand_completes_all_streets_and_settles_chips():
 
 def test_raise_reraise_call_then_fold_settles_hand():
     """PokerKit validates raise sizing, calls, fold, and automatic settlement."""
-    state = create_holdem_state(player_count=2, starting_stack=1_000)
+    state = create_manual_holdem_state(player_count=2, starting_stack=1_000)
     state.deal_hole("AsAd")
     state.deal_hole("KcKd")
 
@@ -91,7 +91,7 @@ def test_raise_reraise_call_then_fold_settles_hand():
 
 def test_all_in_call_keeps_chip_conservation():
     """Both players can commit their full stacks and PokerKit settles the pot."""
-    state = create_holdem_state(
+    state = create_manual_holdem_state(
         player_count=2,
         starting_stack=100,
         small_blind=5,
