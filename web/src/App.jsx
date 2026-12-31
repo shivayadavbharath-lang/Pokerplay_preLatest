@@ -99,7 +99,7 @@ export default function App() {
     } catch (err) {
       setHand(null);
       setView(null);
-      setError(`${err.message}. Start the FastAPI server at ${API_BASE} to connect a test hand.`);
+      setError("Table connection is temporarily unavailable. Please try again shortly.");
     } finally {
       setBusy(false);
     }
@@ -272,7 +272,7 @@ export default function App() {
           <div className="brand-mark">P</div>
           <div>
             <div className="brand-name">PokerPlay <span>Premium</span></div>
-            <div className="brand-subtitle">POKERKIT ENGINE</div>
+            <div className="brand-subtitle">PRIVATE POKER CLUB</div>
           </div>
         </div>
         <div className="main-nav">
@@ -318,12 +318,12 @@ export default function App() {
             <div className="hero-copy">
               <div className="eyebrow"><span className="live-dot" /> POKERPLAY PREMIUM · PRIVATE TABLES</div>
               <h1>Your game.<br /><em>Your table.</em></h1>
-              <p>Play Texas Hold’em and Pot-Limit Omaha on a table powered by PokerKit. Set up a private table and invite your players.</p>
+              <p>Play Texas Hold’em and Pot-Limit Omaha with your friends. Set up a private table and invite your players.</p>
               <div className="hero-actions">
                 <button className="primary-cta" onClick={createTestHand} disabled={busy}>{busy ? "Creating table…" : "Create a table"} <span>↗</span></button>
                 <button className="secondary-cta" onClick={() => setDashboardTab("find")}>Explore games</button>
               </div>
-              <div className="hero-proof"><span>♠</span> PokerKit rules engine <i /> 2–10 seats <i /> NLHE · PLO4 · PLO5</div>
+              <div className="hero-proof"><span>♠</span> Private tables <i /> 2–10 seats <i /> NLHE · PLO4 · PLO5</div>
             </div>
             <div className="hero-visual">
               <div className="hero-glow" />
@@ -336,7 +336,7 @@ export default function App() {
                 <div className="hero-seat hero-seat-b"><span>JD</span><b>PLAYER 02</b></div>
                 <div className="hero-seat hero-seat-c"><span>AK</span><b>PLAYER 03</b></div>
               </div>
-              <div className="hero-float-card"><span>TABLE STATUS</span><b><i /> READY TO PLAY</b><small>Private · PokerKit powered</small></div>
+              <div className="hero-float-card"><span>TABLE STATUS</span><b><i /> READY TO PLAY</b><small>Private · Ready when you are</small></div>
             </div>
           </div>
           <div className="dashboard-heading">
@@ -353,15 +353,15 @@ export default function App() {
             <div className="dashboard-main-card">
               <div className="card-kicker">PLAYER & OWNER SPACE</div>
               <h3>{dashboardTab === "owner" ? "Build your private poker room" : dashboardTab === "find" ? "Discover a table to join" : "Ready for your next hand?"}</h3>
-              <p>{dashboardTab === "owner" ? "Set up a private table with your preferred game and seat capacity. Owner tools and club management are being built next." : dashboardTab === "find" ? "Browse and request seats at live tables once multiplayer discovery is connected. For now, open a demo table and test the game." : "Open a PokerKit-powered table, choose Hold’em or Omaha, and test private cards, seat layout, betting controls and chat."}</p>
+              <p>{dashboardTab === "owner" ? "Set up a private table with your preferred game and seat capacity. Owner tools and club management are being built next." : dashboardTab === "find" ? "Browse and request seats at live tables once multiplayer discovery is connected. For now, open a demo table and test the game." : "Find a table, choose your game and enjoy private cards, betting controls and table chat."}</p>
               <button className="primary-cta compact" onClick={createTestHand} disabled={busy}>{busy ? "Creating…" : dashboardTab === "owner" ? "Create private table" : dashboardTab === "find" ? "Open demo table" : "Play a hand"} <span>↗</span></button>
             </div>
             <div className="dashboard-stat-card"><span>GAME FORMATS</span><b>03</b><small>Hold’em · PLO4 · PLO5</small></div>
             <div className="dashboard-stat-card"><span>TABLE CAPACITY</span><b>2–10</b><small>Flexible seat layout</small></div>
-            <div className="dashboard-stat-card"><span>GAME ENGINE</span><b>POKERKIT</b><small>Rules, betting and settlement</small></div>
+            <div className="dashboard-stat-card"><span>YOUR GAME</span><b>PREMIUM</b><small>Private tables and friendly play</small></div>
           </div>
           <div className="lobby-bottom-row">
-            <div className="lobby-info"><span className="info-icon">♧</span><div><b>Fair play starts with the rules</b><small>Betting limits, turn order, hand evaluation and pots are handled by PokerKit.</small></div></div>
+            <div className="lobby-info"><span className="info-icon">♧</span><div><b>Fair play starts with the rules</b><small>Clear table rules and consistent game play.</small></div></div>
             <div className="lobby-info"><span className="info-icon">⌁</span><div><b>Designed for mobile</b><small>Responsive table layout for portrait and landscape screens.</small></div></div>
           </div>
           <div className="preview-disclaimer">EARLY WEB APP PREVIEW · SIGN-IN, REAL INVITES AND PERSISTENT TABLES ARE STILL IN DEVELOPMENT</div>
