@@ -76,3 +76,26 @@ def test_public_state_serializes_pokerkit_boards_as_card_strings():
 
     assert view["boards"] == [[]]
     assert view["board"] == []
+
+
+def test_action_adapter_completes_preflop_through_river_checkdown():
+    """The app action adapter drives every betting street through PokerKit."""
+    state = _state_with_hole_cards()
+    initial_chips = sum(state.stacks) + state.total_pot_amount
+
+    # Pre-flop: complete the small blind and check the big blind.
+    apply_player_action(state, "call")
+    apply_player_action(state, "check")
+
+    # Flop, turn, and river. PokerKit still owns dealing and street state;
+    # the adapter translates each player decision into PokerKit operations.
+    for cards in ("2c3d4h", "5s", "9c"):
+        state.burn_card("??")
+        state.deal_board(cards)
+        apply_player_action(state, "check")
+        apply_player_action(state, "check")
+
+    assert state.status is False
+    assert state.total_pot_amount == 0
+    assert sum(state.stacks) == initial_chips
+    assert len(state.board_cards[0]) == 5
