@@ -84,12 +84,18 @@ def get_public_hand_state(state) -> dict:
     can_fold = state.can_fold()
     can_raise = state.can_complete_bet_or_raise_to()
 
+    runout_count = max((len(slot) for slot in state.board_cards), default=1)
+    boards = [
+        [str(slot[runout_index]) for slot in state.board_cards if len(slot) > runout_index]
+        for runout_index in range(runout_count)
+    ]
+
     result = {
         "status": "active" if state.status else "complete",
         "actor_index": actor_index,
         "stacks": list(state.stacks),
-        "boards": [[str(card) for card in board] for board in state.board_cards],
-        "board": [str(card) for card in state.board_cards[0]] if state.board_cards else [],
+        "boards": boards,
+        "board": boards[0],
         "pot_amounts": list(state.pot_amounts),
         "total_pot": state.total_pot_amount,
         "legal_actions": {
