@@ -16,6 +16,7 @@ class HandSession:
     seat_tokens: dict[str, int]
     table_capacity: int
     variant: str = "NLHE"
+    minimum_buy_in: int = 100
     waiting_list: list[dict] = field(default_factory=list)
     connections: dict[object, int] = field(default_factory=dict)
     chat_history: list[dict] = field(default_factory=list)
@@ -27,7 +28,7 @@ class HandSessionStore:
         self._sessions: dict[str, HandSession] = {}
         self._lock = RLock()
 
-    def create(self, state, table_capacity: int, variant: str = "NLHE") -> tuple[str, HandSession, dict[str, str]]:
+    def create(self, state, table_capacity: int, variant: str = "NLHE", minimum_buy_in: int = 100) -> tuple[str, HandSession, dict[str, str]]:
         hand_id = str(uuid4())
         tokens = {
             str(index): token_urlsafe(32)
@@ -38,6 +39,7 @@ class HandSessionStore:
             seat_tokens={token: int(index) for index, token in tokens.items()},
             table_capacity=table_capacity,
             variant=variant,
+            minimum_buy_in=minimum_buy_in,
         )
         with self._lock:
             self._sessions[hand_id] = session
@@ -72,7 +74,11 @@ class HandSessionStore:
         session: HandSession,
         seat_index: int,
         player_name: str,
+        buy_in: int,
+        minimum_buy_in: int,
     ) -> dict:
+        if buy_in < minimum_buy_in:
+            raise ValueError(f"minimum buy-in for this table is {minimum_buy_in} chips")
         if not 0 <= seat_index < session.table_capacity:
             raise ValueError("seat_index is outside the table capacity")
         if seat_index < len(session.state.stacks):
@@ -84,7 +90,7 @@ class HandSessionStore:
             "seat_index": seat_index,
             "player_name": player_name,
             "status": "waiting_for_next_hand",
-            "buy_in": 0,
+            "buy_in": buy_in,
             "request_token": token_urlsafe(24),
         }
         session.waiting_list.append(request)
