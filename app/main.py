@@ -163,6 +163,24 @@ def database_write_test(
     }
 
 
+@app.on_event("startup")
+def run_startup_database_write_probe():
+    """Run the one-off staging probe when explicitly enabled by an env flag."""
+    if os.getenv("DATABASE_WRITE_TEST_ON_STARTUP", "").lower() != "true":
+        return
+    try:
+        result = database_write_test(os.getenv("DATABASE_WRITE_TEST_TOKEN"))
+        print(
+            "DATABASE_WRITE_TEST passed: "
+            f"insert={result['insert_permission']}, "
+            f"read_after_write={result['read_after_write']}, "
+            f"rollback={result['rollback']}, "
+            f"persistent_rows={result['persistent_probe_rows']}"
+        )
+    except Exception as exc:
+        print(f"DATABASE_WRITE_TEST failed: {type(exc).__name__}")
+
+
 @app.post("/hands")
 def create_hand(request: NewHandRequest):
     if request.player_count > request.table_capacity:
