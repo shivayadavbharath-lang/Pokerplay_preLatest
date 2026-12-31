@@ -1,4 +1,4 @@
-# PokerPlay Premium — clean rebuild
+# POKERPLAY PREMIUM — clean rebuild
 
 This repository is separate from the existing PokerPlay and AceGrid projects.
 The old repositories, Render services, and databases are not modified.
