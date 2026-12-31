@@ -2,9 +2,9 @@ name: PokerPlay tests
 
 on:
   push:
-    branches: [main]
+    branches: [main, staging/durable-poker-sessions]
   pull_request:
-    branches: [main]
+    branches: [main, staging/durable-poker-sessions]
   workflow_dispatch:
 
 jobs:
