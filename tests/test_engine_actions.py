@@ -1,0 +1,67 @@
+import pytest
+
+from app.engine import (
+    apply_player_action,
+    create_holdem_state,
+    get_public_hand_state,
+)
+
+
+def _state_with_hole_cards():
+    state = create_holdem_state(player_count=2, starting_stack=1_000)
+    state.deal_hole("AsAd")
+    state.deal_hole("KcKd")
+    return state
+
+
+def test_action_adapter_routes_raise_and_call_through_pokerkit():
+    state = _state_with_hole_cards()
+    before = sum(state.stacks) + state.total_pot_amount
+
+    apply_player_action(state, "raise_to", 30)
+    apply_player_action(state, "call")
+
+    assert sum(state.stacks) + state.total_pot_amount == before
+    assert state.total_pot_amount > 0
+
+
+def test_action_adapter_routes_fold_through_pokerkit():
+    state = _state_with_hole_cards()
+
+    apply_player_action(state, "fold")
+
+    assert state.status is False
+    assert state.total_pot_amount == 0
+    assert sum(state.stacks) == 2_000
+
+
+def test_action_adapter_rejects_illegal_raise_without_mutating_state():
+    state = _state_with_hole_cards()
+    stacks_before = tuple(state.stacks)
+    pot_before = state.total_pot_amount
+
+    with pytest.raises(ValueError, match="not legal"):
+        apply_player_action(state, "raise_to", 10_000)
+
+    assert tuple(state.stacks) == stacks_before
+    assert state.total_pot_amount == pot_before
+
+
+@pytest.mark.parametrize("action", ["all_in", "bet", "check_check"])
+def test_action_adapter_rejects_unsupported_action(action):
+    state = _state_with_hole_cards()
+
+    with pytest.raises(ValueError, match="unsupported action"):
+        apply_player_action(state, action)
+
+
+def test_public_state_does_not_expose_private_hole_cards():
+    state = _state_with_hole_cards()
+
+    view = get_public_hand_state(state)
+
+    assert view["actor_index"] is not None
+    assert view["total_pot"] == state.total_pot_amount
+    assert "hole_cards" not in view
+    assert "As" not in str(view)
+    assert "Kc" not in str(view)
