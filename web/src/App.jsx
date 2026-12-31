@@ -366,7 +366,7 @@ export default function App() {
                 {active && <div className="seat-status">{acting ? "TO ACT" : selected ? "YOUR SEAT" : "SEATED"}</div>}
               </button>
               {active && (
-                <div className="hole-cards">
+                <div className={`hole-cards ${cards.length > 2 ? "omaha-cards" : ""}`}>
                   {selected && cards.length
                     ? cards.map((card, cardIndex) => <PlayingCard code={card} key={`${card}-${cardIndex}`} />)
                     : <><PlayingCard back /><PlayingCard back /></>}
