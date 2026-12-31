@@ -88,7 +88,8 @@ def get_public_hand_state(state) -> dict:
         "status": "active" if state.status else "complete",
         "actor_index": actor_index,
         "stacks": list(state.stacks),
-        "board": [str(card) for card in state.board_cards],
+        "boards": [[str(card) for card in board] for board in state.board_cards],
+        "board": [str(card) for card in state.board_cards[0]] if state.board_cards else [],
         "pot_amounts": list(state.pot_amounts),
         "total_pot": state.total_pot_amount,
         "legal_actions": {
