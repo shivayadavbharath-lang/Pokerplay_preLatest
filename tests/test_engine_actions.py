@@ -67,6 +67,8 @@ def test_public_state_does_not_expose_private_hole_cards():
 
     assert view["actor_index"] is not None
     assert view["total_pot"] == state.total_pot_amount
+    assert view["to_call"] == state.checking_or_calling_amount
+    assert view["current_bet"] == max(state.bets)
     assert "hole_cards" not in view
     assert "As" not in str(view)
     assert "Kc" not in str(view)
