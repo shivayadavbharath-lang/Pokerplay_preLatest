@@ -1,3 +1,5 @@
+import warnings
+
 import pytest
 
 from app.engine import (
@@ -122,3 +124,19 @@ def test_player_view_rejects_invalid_player_index():
 
     with pytest.raises(ValueError, match="outside this hand"):
         get_player_hand_state(state, 2)
+
+
+
+def test_public_state_read_suppresses_only_pokerkit_no_reason_fold_warning():
+    state = _state_with_hole_cards()
+    apply_player_action(state, "call")
+
+    with warnings.catch_warnings(record=True) as recorded:
+        warnings.simplefilter("always")
+        view = get_public_hand_state(state)
+
+    assert view["actor_index"] is not None
+    assert not any(
+        "There is no reason for this player to fold." in str(item.message)
+        for item in recorded
+    )
