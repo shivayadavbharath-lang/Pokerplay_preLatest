@@ -379,10 +379,14 @@ export default function App() {
             <div className="hero-copy">
               <div className="eyebrow"><span className="live-dot" /> POKERPLAY PREMIUM · PRIVATE TABLES</div>
               <h1>Your game.<br /><em>Your table.</em></h1>
-              <p>Play Texas Hold’em and Pot-Limit Omaha with your friends. Set up a private table and invite your players.</p>
+              <p>{session.role === "owner" ? "Play Texas Hold’em and Pot-Limit Omaha with your friends. Set up a private table and invite your players." : "Find active tables, request a seat and play Texas Hold’em or Pot-Limit Omaha with friends."}</p>
               <div className="hero-actions">
-                <button className="primary-cta" onClick={createTestHand} disabled={busy}>{busy ? "Creating table…" : "Create a table"} <span>↗</span></button>
-                <button className="secondary-cta" onClick={() => setDashboardTab("find")}>Explore games</button>
+                {session.role === "owner" ? (
+                  <button className="primary-cta" onClick={createTestHand} disabled={busy}>{busy ? "Creating table…" : "Create a table"} <span>↗</span></button>
+                ) : (
+                  <button className="primary-cta" onClick={() => setDashboardTab("find")}>Find a game <span>↗</span></button>
+                )}
+                {session.role === "owner" && <button className="secondary-cta" onClick={() => setDashboardTab("find")}>Explore games</button>}
               </div>
               <div className="hero-proof"><span>♠</span> Private tables <i /> 2–10 seats <i /> NLHE · PLO4 · PLO5</div>
             </div>
