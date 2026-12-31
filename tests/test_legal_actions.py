@@ -6,7 +6,7 @@ from app.engine import create_holdem_state, create_manual_holdem_state
 
 
 def dealt_heads_up(starting_stack=1_000):
-    state = create_holdem_state(player_count=2, starting_stack=starting_stack)
+    state = create_manual_holdem_state(player_count=2, starting_stack=starting_stack)
     state.deal_hole("AsAd")
     state.deal_hole("KcKd")
     return state
