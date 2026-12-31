@@ -159,3 +159,15 @@ def get_public_hand_state(state) -> dict:
             "maximum": state.max_completion_betting_or_raising_to_amount,
         }
     return result
+
+
+
+def get_player_hand_state(state, player_index: int) -> dict:
+    """Return the public state plus only the requesting player's hole cards."""
+    if not 0 <= player_index < len(state.hole_cards):
+        raise ValueError("player_index is outside this hand")
+
+    result = get_public_hand_state(state)
+    result["player_index"] = player_index
+    result["hole_cards"] = [str(card) for card in state.hole_cards[player_index]]
+    return result
