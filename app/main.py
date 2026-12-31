@@ -110,7 +110,7 @@ def create_hand(request: NewHandRequest):
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
-    hand_id, _, seat_tokens = HAND_SESSIONS.create(state, request.table_capacity)
+    hand_id, _, seat_tokens = HAND_SESSIONS.create(state, request.table_capacity, request.variant)
     return {
         "hand_id": hand_id,
         "status": "created",
@@ -121,6 +121,33 @@ def create_hand(request: NewHandRequest):
         "seat_tokens": seat_tokens,
         "state": get_public_hand_state(state),
     }
+
+
+@app.get("/tables")
+def list_active_tables():
+    """List active tables with only public discovery and seat-availability data."""
+    tables = []
+    for hand_id, session in HAND_SESSIONS.list_sessions():
+        with session.lock:
+            public_state = get_public_hand_state(session.state)
+            if public_state["status"] != "active":
+                continue
+            occupied_seats = len(session.state.stacks)
+            waiting_seats = {item["seat_index"] for item in session.waiting_list}
+            available_seats = [
+                seat for seat in range(session.table_capacity)
+                if seat >= occupied_seats and seat not in waiting_seats
+            ]
+            tables.append({
+                "table_id": hand_id,
+                "variant": session.variant,
+                "status": public_state["status"],
+                "players_seated": occupied_seats,
+                "table_capacity": session.table_capacity,
+                "waiting_count": len(session.waiting_list),
+                "available_seats": available_seats,
+            })
+    return {"tables": tables}
 
 
 @app.get("/hands/{hand_id}")
