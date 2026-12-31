@@ -16,10 +16,13 @@ The old repositories, Render services, and databases are not modified.
   - `GET /hands/{hand_id}` — public state only
   - `GET /hands/{hand_id}/view` — own cards, using `X-Seat-Token`
   - `POST /hands/{hand_id}/actions` — turn-checked player action
-- React/Vite mobile-first table UI connected to the development API.
+- React/Vite web app with a polished lobby/dashboard and responsive poker table UI connected to the development API.
 - UI includes a responsive 9/10-seat layout, private-card display, board cards,
   PokerKit-driven action availability, raise presets/custom raise-to, and
   authenticated development WebSocket chat bubbles.
+- Lobby includes Player, Owner, and Find-a-game dashboard views, with demo-table
+  creation and lobby/table navigation. These are visual preview views, not yet
+  connected to real account roles or table discovery.
 - The development API supports 9/10-seat capacity changes and Sit requests that
   enter a zero-buy-in waiting list for the next hand.
 - PokerKit regression coverage for NLHE betting, all-ins, side pots, short raises,
