@@ -39,6 +39,13 @@ function pushTemporaryBubble(setMessages, seat, text) {
 
 export default function App() {
   const [hand, setHand] = useState(null);
+  const [authStep, setAuthStep] = useState("login");
+  const [loginRole, setLoginRole] = useState("player");
+  const [mobile, setMobile] = useState("");
+  const [otp, setOtp] = useState("");
+  const [profileName, setProfileName] = useState("");
+  const [profileCity, setProfileCity] = useState("");
+  const [session, setSession] = useState(() => { try { return JSON.parse(localStorage.getItem("pokerplay-demo-session") || "null"); } catch { return null; } });
   const [screen, setScreen] = useState("lobby");
   const [dashboardTab, setDashboardTab] = useState("player");
   const [view, setView] = useState(null);
@@ -265,6 +272,21 @@ export default function App() {
   const board = view?.board || [];
   const ownCards = view?.hole_cards || [];
 
+  const continueLogin = () => { if (!/^\\+?[0-9]{10,15}$/.test(mobile.replace(/[\\s-]/g, ""))) { setError("Enter a valid mobile number."); return; } setError(""); setAuthStep("otp"); };
+  const verifyDemoOtp = () => {
+    if (otp !== "123456") { setError("Incorrect demo code. Please try again."); return; } setError("");
+    if (loginRole === "player") { let saved = null; try { saved = JSON.parse(localStorage.getItem("pokerplay-profile-" + mobile) || "null"); } catch {} if (!saved) { setAuthStep("profile"); return; } const next = { role:"player", mobile, profile:saved }; localStorage.setItem("pokerplay-demo-session",JSON.stringify(next)); setSession(next); setDashboardTab("player"); }
+    else { const next = { role:"owner", mobile }; localStorage.setItem("pokerplay-demo-session",JSON.stringify(next)); setSession(next); setDashboardTab("owner"); }
+  };
+  const savePlayerProfile = () => { if (!profileName.trim()) { setError("Enter your player display name."); return; } const profile = { displayName:profileName.trim(), city:profileCity.trim(), playerId:"PP-" + mobile.replace(/\\D/g,"").slice(-6) }; localStorage.setItem("pokerplay-profile-" + mobile,JSON.stringify(profile)); const next = { role:"player",mobile,profile }; localStorage.setItem("pokerplay-demo-session",JSON.stringify(next)); setSession(next); setDashboardTab("player"); setError(""); };
+  const signOut = () => { localStorage.removeItem("pokerplay-demo-session"); setSession(null); setHand(null); setView(null); setScreen("lobby"); setAuthStep("login"); setOtp(""); setMobile(""); };
+  if (!session) return (
+    <main className="app-shell auth-shell"><header className="topbar"><div className="brand-lockup"><div className="brand-mark">P</div><div><div className="brand-name">PokerPlay <span>Premium</span></div><div className="brand-subtitle">PRIVATE POKER CLUB</div></div></div></header>
+    <section className="auth-wrap"><div className="auth-card"><div className="eyebrow">WELCOME TO YOUR POKER ROOM</div><h1>{authStep === "profile" ? "Create your player profile" : authStep === "otp" ? "Verify your number" : "Your game. Your table."}</h1><p>{authStep === "profile" ? "Create your player identity before entering the lobby." : authStep === "otp" ? "Enter the temporary verification code." : "Sign in to play with friends or manage your private club."}</p>{error && <div className="auth-error">{error}</div>}
+    {authStep === "login" && <><div className="role-choice"><button className={loginRole === "player" ? "chosen" : ""} onClick={() => setLoginRole("player")}>Player</button><button className={loginRole === "owner" ? "chosen" : ""} onClick={() => setLoginRole("owner")}>Owner</button></div><label className="auth-label">MOBILE NUMBER<input value={mobile} onChange={e=>setMobile(e.target.value)} inputMode="tel" placeholder="Enter mobile number" /></label><button className="primary-cta auth-submit" onClick={continueLogin}>SEND OTP <span>↗</span></button></>}
+    {authStep === "otp" && <><label className="auth-label">6-DIGIT OTP<input value={otp} onChange={e=>setOtp(e.target.value)} inputMode="numeric" maxLength={6} placeholder="Enter code" /></label><div className="demo-code">DEMO OTP <b>123456</b></div><button className="primary-cta auth-submit" onClick={verifyDemoOtp}>VERIFY & CONTINUE <span>↗</span></button><button className="auth-back" onClick={()=>setAuthStep("login")}>Change mobile number</button></>}
+    {authStep === "profile" && <><label className="auth-label">PLAYER DISPLAY NAME<input value={profileName} onChange={e=>setProfileName(e.target.value)} placeholder="Your name at the table" /></label><label className="auth-label">CITY<input value={profileCity} onChange={e=>setProfileCity(e.target.value)} placeholder="Your city (optional)" /></label><button className="primary-cta auth-submit" onClick={savePlayerProfile}>SAVE PROFILE & CONTINUE <span>↗</span></button></>}<div className="auth-foot">Private tables · Player identity · Mobile friendly</div></div></section></main>
+  );
   return (
     <main className="app-shell">
       <header className="topbar">
@@ -275,7 +297,7 @@ export default function App() {
             <div className="brand-subtitle">PRIVATE POKER CLUB</div>
           </div>
         </div>
-        <div className="main-nav">
+        <div className="main-nav"><span className="signed-in-as">{session.profile?.displayName || (session.role === "owner" ? "Owner" : "Player")}</span><button onClick={signOut}>Sign out</button>
           <button className={screen === "lobby" ? "nav-active" : ""} onClick={() => setScreen("lobby")}>Lobby</button>
           <button className={screen === "table" ? "nav-active" : ""} onClick={() => hand ? setScreen("table") : setNotice("Create a table first.")}>Table</button>
         </div>
