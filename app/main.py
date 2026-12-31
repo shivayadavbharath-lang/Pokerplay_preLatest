@@ -47,6 +47,7 @@ class NewHandRequest(BaseModel):
     small_blind: int = Field(default=5, gt=0)
     big_blind: int = Field(default=10, gt=0)
     table_capacity: int = Field(default=9, ge=2, le=10)
+    minimum_buy_in: int = Field(default=100, ge=1)
 
 
 class PlayerActionRequest(BaseModel):
@@ -57,6 +58,7 @@ class PlayerActionRequest(BaseModel):
 class SitRequest(BaseModel):
     seat_index: int = Field(ge=0, le=9)
     player_name: str = Field(default="Guest", min_length=1, max_length=32)
+    buy_in: int = Field(gt=0)
 
 
 class TableCapacityRequest(BaseModel):
@@ -110,7 +112,7 @@ def create_hand(request: NewHandRequest):
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
-    hand_id, _, seat_tokens = HAND_SESSIONS.create(state, request.table_capacity, request.variant)
+    hand_id, _, seat_tokens = HAND_SESSIONS.create(state, request.table_capacity, request.variant, request.minimum_buy_in)
     return {
         "hand_id": hand_id,
         "status": "created",
@@ -141,6 +143,7 @@ def list_active_tables():
             tables.append({
                 "table_id": hand_id,
                 "variant": session.variant,
+                "minimum_buy_in": session.minimum_buy_in,
                 "status": public_state["status"],
                 "players_seated": occupied_seats,
                 "table_capacity": session.table_capacity,
@@ -197,6 +200,7 @@ def get_table(hand_id: str):
         return {
             "state": get_public_hand_state(session.state),
             "table_capacity": session.table_capacity,
+            "minimum_buy_in": session.minimum_buy_in,
             "waiting_list": [
                 {
                     "seat_index": item["seat_index"],
@@ -229,9 +233,12 @@ def request_table_seat(hand_id: str, request: SitRequest):
                 session,
                 request.seat_index,
                 request.player_name,
+                request.buy_in,
+                session.minimum_buy_in,
             )
         except ValueError as exc:
-            raise HTTPException(status_code=409, detail=str(exc)) from exc
+            status_code = 422 if "minimum buy-in" in str(exc) else 409
+            raise HTTPException(status_code=status_code, detail=str(exc)) from exc
         return result
 
 
