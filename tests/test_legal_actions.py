@@ -33,6 +33,8 @@ def test_fold_ends_hand_and_awards_pot_without_showdown():
     state = dealt_heads_up()
     assert state.can_fold()
 
+    # The next actor must face a wager for folding to be meaningful.
+    state.complete_bet_or_raise_to(30)
     state.fold()
 
     assert state.status is False
