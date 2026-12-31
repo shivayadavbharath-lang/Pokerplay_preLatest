@@ -7,7 +7,7 @@ This module only validates requests against PokerKit and translates UI actions.
 from pokerkit import Automation, Mode, NoLimitTexasHoldem
 
 
-DEFAULT_AUTOMATIONS = (
+MANUAL_DEALING_AUTOMATIONS = (
     Automation.ANTE_POSTING,
     Automation.BET_COLLECTION,
     Automation.BLIND_OR_STRADDLE_POSTING,
@@ -17,14 +17,27 @@ DEFAULT_AUTOMATIONS = (
     Automation.CHIPS_PULLING,
 )
 
+DEFAULT_AUTOMATIONS = (
+    Automation.ANTE_POSTING,
+    Automation.BET_COLLECTION,
+    Automation.BLIND_OR_STRADDLE_POSTING,
+    Automation.CARD_BURNING,
+    Automation.HOLE_DEALING,
+    Automation.BOARD_DEALING,
+    Automation.HOLE_CARDS_SHOWING_OR_MUCKING,
+    Automation.HAND_KILLING,
+    Automation.CHIPS_PUSHING,
+    Automation.CHIPS_PULLING,
+)
 
-def create_holdem_state(
-    player_count: int = 2,
-    starting_stack: int = 1_000,
-    small_blind: int = 5,
-    big_blind: int = 10,
+
+def _create_holdem_state(
+    player_count: int,
+    starting_stack: int,
+    small_blind: int,
+    big_blind: int,
+    automations: tuple[Automation, ...],
 ):
-    """Create a fresh No-Limit Texas Hold'em state using PokerKit."""
     if not 2 <= player_count <= 10:
         raise ValueError("player_count must be between 2 and 10")
     if starting_stack <= 0:
@@ -33,7 +46,7 @@ def create_holdem_state(
         raise ValueError("blinds must be positive and big_blind >= small_blind")
 
     return NoLimitTexasHoldem.create_state(
-        DEFAULT_AUTOMATIONS,
+        automations,
         True,
         0,
         (small_blind, big_blind),
@@ -41,6 +54,42 @@ def create_holdem_state(
         (starting_stack,) * player_count,
         player_count,
         mode=Mode.CASH_GAME,
+    )
+
+
+def create_holdem_state(
+    player_count: int = 2,
+    starting_stack: int = 1_000,
+    small_blind: int = 5,
+    big_blind: int = 10,
+):
+    """Create an automatically dealt No-Limit Texas Hold'em state.
+
+    PokerKit automatically burns/deals hole cards and community cards.
+    PokerKit remains responsible for the dealing and all game rules.
+    """
+    return _create_holdem_state(
+        player_count,
+        starting_stack,
+        small_blind,
+        big_blind,
+        DEFAULT_AUTOMATIONS,
+    )
+
+
+def create_manual_holdem_state(
+    player_count: int = 2,
+    starting_stack: int = 1_000,
+    small_blind: int = 5,
+    big_blind: int = 10,
+):
+    """Create a deterministic manual-dealing state for engine regression tests."""
+    return _create_holdem_state(
+        player_count,
+        starting_stack,
+        small_blind,
+        big_blind,
+        MANUAL_DEALING_AUTOMATIONS,
     )
 
 
