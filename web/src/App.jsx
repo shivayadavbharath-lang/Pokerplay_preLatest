@@ -49,6 +49,8 @@ export default function App() {
   const [chatText, setChatText] = useState("");
   const [messages, setMessages] = useState([]);
   const [waitingList, setWaitingList] = useState([]);
+  const [sitTarget, setSitTarget] = useState(null);
+  const [sitName, setSitName] = useState("");
   const [chatConnected, setChatConnected] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
@@ -174,26 +176,24 @@ export default function App() {
     }
   };
 
-  const requestSeat = async (seatIndex) => {
-    if (!hand) return;
+  const requestSeat = async (seatIndex, playerName) => {
+    if (!hand || !playerName.trim()) return;
     setError("");
     try {
-      const response = await fetch(`${API_BASE}/hands/${hand.hand_id}/sit`, {
+      const response = await fetch(API_BASE + "/hands/" + hand.hand_id + "/sit", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ seat_index: seatIndex, player_name: "Guest" }),
+        body: JSON.stringify({ seat_index: seatIndex, player_name: playerName.trim() }),
       });
       const data = await readJson(response);
       setWaitingList((current) => [...current, {
-        seat_index: data.seat_index,
-        player_name: data.player_name,
-        status: data.status,
-        buy_in: data.buy_in,
+        seat_index: data.seat_index, player_name: data.player_name,
+        status: data.status, buy_in: data.buy_in,
       }]);
-      setNotice(`Seat ${seatIndex + 1} requested. You are waiting for the next hand; buy-in is 0.`);
-    } catch (err) {
-      setError(err.message);
-    }
+      setNotice("Seat " + (seatIndex + 1) + " requested. You are waiting for the next hand; buy-in is 0.");
+      setSitTarget(null);
+      setSitName("");
+    } catch (err) { setError(err.message); }
   };
 
   const chooseSeat = async (seat) => {
@@ -406,7 +406,7 @@ export default function App() {
               {message && <div className="speech-bubble">{message.text}</div>}
               <button
                 className="seat-card"
-                onClick={() => active ? chooseSeat(index) : waiting ? setNotice(`Seat ${index + 1} is waiting for the next hand.`) : requestSeat(index)}
+                onClick={() => active ? chooseSeat(index) : waiting ? setNotice(`Seat ${index + 1} is waiting for the next hand.`) : (setSitTarget(index), setSitName(""))}
                 aria-label={active ? `View seat ${index + 1}` : `Request seat ${index + 1}`}
               >
                 <div className="seat-avatar-row">
@@ -430,6 +430,16 @@ export default function App() {
         })}
       </section>
 
+      {sitTarget !== null && <div className="sit-modal-backdrop" onClick={() => setSitTarget(null)}>
+        <form className="sit-modal" onSubmit={(event) => { event.preventDefault(); requestSeat(sitTarget, sitName); }} onClick={(event) => event.stopPropagation()}>
+          <button className="modal-close" type="button" onClick={() => setSitTarget(null)}>×</button>
+          <span className="eyebrow">REQUEST A SEAT</span>
+          <h3>Take seat {sitTarget + 1}</h3>
+          <p>Your seat request joins the waiting list for the next hand. Your buy-in starts at zero.</p>
+          <label>PLAYER NAME<input value={sitName} onChange={(event) => setSitName(event.target.value)} maxLength={32} required autoFocus placeholder="Enter your display name" /></label>
+          <div className="sit-modal-actions"><button type="button" className="secondary-cta" onClick={() => setSitTarget(null)}>Cancel</button><button type="submit" className="primary-cta" disabled={!sitName.trim()}>Request seat</button></div>
+        </form>
+      </div>}
       <section className="control-dock">
         <div className="action-panel">
           <div className="turn-caption">
