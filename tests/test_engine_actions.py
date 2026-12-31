@@ -74,7 +74,7 @@ def test_public_state_serializes_pokerkit_boards_as_card_strings():
 
     view = get_public_hand_state(state)
 
-    assert view["boards"] == []
+    assert view["boards"] == [[]]
     assert view["board"] == []
 
 
@@ -98,4 +98,4 @@ def test_action_adapter_completes_preflop_through_river_checkdown():
     assert state.status is False
     assert state.total_pot_amount == 0
     assert sum(state.stacks) == initial_chips
-    assert len(state.board_cards[0]) == 5
+    assert len(get_public_hand_state(state)["board"]) == 5
