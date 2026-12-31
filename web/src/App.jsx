@@ -37,6 +37,7 @@ export default function App() {
   const [raiseTarget, setRaiseTarget] = useState("");
   const [chatText, setChatText] = useState("");
   const [messages, setMessages] = useState([]);
+  const [waitingList, setWaitingList] = useState([]);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -66,10 +67,14 @@ export default function App() {
           starting_stack: 1_000,
           small_blind: 5,
           big_blind: 10,
+          table_capacity: capacity,
         }),
       });
       const data = await readJson(response);
       setHand(data);
+      const tableResponse = await fetch(`${API_BASE}/hands/${data.hand_id}/table`);
+      const tableData = await readJson(tableResponse);
+      setWaitingList(tableData.waiting_list || []);
       const firstSeat = String(data.state.actor_index ?? 0);
       setSelectedSeat(firstSeat);
       await loadPlayerView(data, firstSeat);
@@ -82,7 +87,7 @@ export default function App() {
     } finally {
       setBusy(false);
     }
-  }, [loadPlayerView]);
+  }, [capacity, loadPlayerView]);
 
   useEffect(() => {
     if (!started.current) {
@@ -114,6 +119,47 @@ export default function App() {
   const toCall = view?.to_call ?? 0;
   const minRaise = view?.raise_to?.minimum ?? 0;
   const maxRaise = view?.raise_to?.maximum ?? 0;
+
+  const changeCapacity = async (nextCapacity) => {
+    if (!hand) {
+      setCapacity(nextCapacity);
+      return;
+    }
+    try {
+      const response = await fetch(`${API_BASE}/hands/${hand.hand_id}/capacity`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ table_capacity: nextCapacity }),
+      });
+      await readJson(response);
+      setCapacity(nextCapacity);
+      setNotice(`Table capacity changed to ${nextCapacity} seats.`);
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  const requestSeat = async (seatIndex) => {
+    if (!hand) return;
+    setError("");
+    try {
+      const response = await fetch(`${API_BASE}/hands/${hand.hand_id}/sit`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ seat_index: seatIndex, player_name: "Guest" }),
+      });
+      const data = await readJson(response);
+      setWaitingList((current) => [...current, {
+        seat_index: data.seat_index,
+        player_name: data.player_name,
+        status: data.status,
+        buy_in: data.buy_in,
+      }]);
+      setNotice(`Seat ${seatIndex + 1} requested. You are waiting for the next hand; buy-in is 0.`);
+    } catch (err) {
+      setError(err.message);
+    }
+  };
 
   const chooseSeat = async (seat) => {
     setSelectedSeat(String(seat));
@@ -199,8 +245,8 @@ export default function App() {
         </div>
         <div className="top-actions">
           <div className="capacity-switch" aria-label="Table capacity">
-            <button className={capacity === 9 ? "active" : ""} onClick={() => setCapacity(9)}>9 seats</button>
-            <button className={capacity === 10 ? "active" : ""} onClick={() => setCapacity(10)}>10 seats</button>
+            <button className={capacity === 9 ? "active" : ""} onClick={() => changeCapacity(9)}>9 seats</button>
+            <button className={capacity === 10 ? "active" : ""} onClick={() => changeCapacity(10)}>10 seats</button>
           </div>
           <label className="seat-picker">
             <span>VIEW SEAT</span>
@@ -239,7 +285,8 @@ export default function App() {
 
         {seats.map((position) => {
           const index = position.index;
-          const active = index < 2;
+          const active = index < (view?.stacks?.length ?? 2);
+          const waiting = waitingList.find((item) => item.seat_index === index);
           const selected = Number(selectedSeat) === index;
           const acting = currentActor === index;
           const cards = selected ? ownCards : [];
@@ -254,13 +301,13 @@ export default function App() {
               {message && <div className="speech-bubble">{message.text}</div>}
               <button
                 className="seat-card"
-                onClick={() => active ? chooseSeat(index) : setNotice("Additional seating and waiting-list admission are the next backend phase.")}
+                onClick={() => active ? chooseSeat(index) : waiting ? setNotice(`Seat ${index + 1} is waiting for the next hand.`) : requestSeat(index)}
                 aria-label={active ? `View seat ${index + 1}` : `Request seat ${index + 1}`}
               >
                 <div className="avatar">{active ? (index === Number(selectedSeat) ? "YOU" : "P" + (index + 1)) : "+"}</div>
-                <div className="seat-name">{active ? (selected ? "You" : `Player ${index + 1}`) : "Open seat"}</div>
-                <div className="seat-stack">{active ? (stack ?? "—") : "—"}</div>
-                {!active && <div className="sit-tag">SIT</div>}
+                <div className="seat-name">{active ? (selected ? "You" : `Player ${index + 1}`) : waiting ? waiting.player_name : "Open seat"}</div>
+                <div className="seat-stack">{active ? (stack ?? "—") : waiting ? "WAITING" : "—"}</div>
+                {!active && <div className="sit-tag">{waiting ? "NEXT HAND" : "SIT"}</div>}
                 {active && <div className="seat-status">{acting ? "TO ACT" : selected ? "YOUR SEAT" : "SEATED"}</div>}
               </button>
               {active && (
