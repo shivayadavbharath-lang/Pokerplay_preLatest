@@ -15,6 +15,7 @@ class HandSession:
     state: object
     seat_tokens: dict[str, int]
     table_capacity: int
+    variant: str = "NLHE"
     waiting_list: list[dict] = field(default_factory=list)
     connections: dict[object, int] = field(default_factory=dict)
     chat_history: list[dict] = field(default_factory=list)
@@ -26,7 +27,7 @@ class HandSessionStore:
         self._sessions: dict[str, HandSession] = {}
         self._lock = RLock()
 
-    def create(self, state, table_capacity: int) -> tuple[str, HandSession, dict[str, str]]:
+    def create(self, state, table_capacity: int, variant: str = "NLHE") -> tuple[str, HandSession, dict[str, str]]:
         hand_id = str(uuid4())
         tokens = {
             str(index): token_urlsafe(32)
@@ -36,6 +37,7 @@ class HandSessionStore:
             state=state,
             seat_tokens={token: int(index) for index, token in tokens.items()},
             table_capacity=table_capacity,
+            variant=variant,
         )
         with self._lock:
             self._sessions[hand_id] = session
@@ -44,6 +46,10 @@ class HandSessionStore:
     def get(self, hand_id: str) -> HandSession | None:
         with self._lock:
             return self._sessions.get(hand_id)
+
+    def list_sessions(self) -> list[tuple[str, HandSession]]:
+        with self._lock:
+            return list(self._sessions.items())
 
     @staticmethod
     def resolve_player(session: HandSession, token: str | None) -> int | None:
