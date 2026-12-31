@@ -38,11 +38,13 @@ export default function App() {
   const [chatText, setChatText] = useState("");
   const [messages, setMessages] = useState([]);
   const [waitingList, setWaitingList] = useState([]);
+  const [chatConnected, setChatConnected] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const started = useRef(false);
   const chatEnd = useRef(null);
+  const socketRef = useRef(null);
 
   const loadPlayerView = useCallback(async (handData, seat) => {
     const token = handData?.seat_tokens?.[String(seat)];
@@ -99,6 +101,45 @@ export default function App() {
   useEffect(() => {
     chatEnd.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }, [messages]);
+
+  useEffect(() => {
+    const token = hand?.seat_tokens?.[String(selectedSeat)];
+    if (!hand || !token) return undefined;
+
+    const socketBase = API_BASE.replace(/^http/, "ws");
+    const socket = new WebSocket(
+      `${socketBase}/hands/${hand.hand_id}/chat?seat_token=${encodeURIComponent(token)}`,
+    );
+    socketRef.current = socket;
+    socket.onopen = () => setChatConnected(true);
+    socket.onmessage = (event) => {
+      try {
+        const message = JSON.parse(event.data);
+        if (message.type === "chat") {
+          setMessages((current) => [
+            ...current,
+            {
+              id: `${Date.now()}-${current.length}`,
+              seat: message.seat,
+              text: message.text,
+            },
+          ]);
+        } else if (message.type === "error") {
+          setNotice(message.detail);
+        }
+      } catch {
+        setNotice("Received an unreadable chat message.");
+      }
+    };
+    socket.onclose = () => setChatConnected(false);
+    socket.onerror = () => setChatConnected(false);
+
+    return () => {
+      socket.close();
+      if (socketRef.current === socket) socketRef.current = null;
+      setChatConnected(false);
+    };
+  }, [hand, selectedSeat]);
 
   const seats = useMemo(() => {
     return Array.from({ length: capacity }, (_, index) => {
@@ -217,10 +258,16 @@ export default function App() {
   const sendChat = (message) => {
     const clean = message.trim();
     if (!clean) return;
-    setMessages((current) => [
-      ...current,
-      { id: `${Date.now()}-${current.length}`, seat: Number(selectedSeat), text: clean },
-    ]);
+    const socket = socketRef.current;
+    if (socket && socket.readyState === WebSocket.OPEN) {
+      socket.send(JSON.stringify({ text: clean }));
+    } else {
+      setMessages((current) => [
+        ...current,
+        { id: `${Date.now()}-${current.length}`, seat: Number(selectedSeat), text: clean },
+      ]);
+      setNotice("Chat is local-only until the table connection is restored.");
+    }
     setChatText("");
   };
 
@@ -369,7 +416,7 @@ export default function App() {
         <aside className="chat-panel">
           <div className="chat-heading">
             <span>TABLE CHAT</span>
-            <span className="local-tag">LOCAL PREVIEW</span>
+            <span className="local-tag">{chatConnected ? "LIVE CHAT" : "CONNECTING / LOCAL"}</span>
           </div>
           <div className="quick-phrases">
             {QUICK_PHRASES.map((phrase) => (
