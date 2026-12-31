@@ -16,6 +16,8 @@ class HandSession:
     seat_tokens: dict[str, int]
     table_capacity: int
     waiting_list: list[dict] = field(default_factory=list)
+    connections: dict[object, int] = field(default_factory=dict)
+    chat_history: list[dict] = field(default_factory=list)
     lock: RLock = field(default_factory=RLock)
 
 
