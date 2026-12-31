@@ -6,7 +6,7 @@ The old repositories, Render services, and databases are not modified.
 ## Current implementation
 
 - FastAPI backend with PokerKit as the authoritative poker engine.
-- No-Limit Texas Hold'em state creation for 2–10 seats.
+- NLHE, PLO4, and PLO5 state creation for 2–10 seats through PokerKit.
 - PokerKit automatic hole-card dealing, card burning, and community-card dealing.
 - PokerKit-backed fold, check, call, and raise-to action adapter.
 - Public table state and player-specific hole-card views.
