@@ -20,6 +20,8 @@ The old repositories, Render services, and databases are not modified.
 - UI includes a responsive 9/10-seat layout, private-card display, board cards,
   PokerKit-driven action availability, raise presets/custom raise-to, and a
   local-only chat bubble preview.
+- The development API supports 9/10-seat capacity changes and Sit requests that
+  enter a zero-buy-in waiting list for the next hand.
 - PokerKit regression coverage for NLHE betting, all-ins, side pots, short raises,
   odd chips, showdown, PLO4, and the PLO5 specialization.
 
@@ -28,9 +30,9 @@ The old repositories, Render services, and databases are not modified.
 Hand sessions and seat tokens are currently held in process memory. They are
 intended for local API/UI integration tests only. Restarting the process clears
 hands, and this is not yet a secure multi-user production authentication system.
-The UI's open-seat Sit affordance and chat are previews; seat admission, waiting
-lists, synchronized chat, dealer-button positioning, and owner/player dashboards
-are not yet connected. Do not deploy until durable persistence, real account/seat
+The Sit request now records a seat in the next-hand waiting list, but it does not
+seat a player into an active PokerKit hand yet. Chat is still local-only; dealer-
+button positioning and owner/player dashboards are not yet connected. Do not deploy until durable persistence, real account/seat
 authentication, multi-device synchronization, and the remaining security checks
 are implemented.
 
