@@ -57,8 +57,8 @@ button:disabled { cursor: not-allowed; opacity: .42; }
 .capacity-switch { display: flex; gap: 3px; padding: 3px; border: 1px solid #314b3c; border-radius: 8px; background: #0b1e17; }
 .capacity-switch button { border: 0; border-radius: 5px; padding: 6px 8px; color: #81998d; background: transparent; font-size: 9px; font-weight: 800; }
 .capacity-switch button.active { color: #172018; background: #d5b47c; }
-.seat-picker { display: flex; align-items: center; gap: 8px; color: #82998e; font-size: 9px; letter-spacing: .12em; font-weight: 800; }
-.seat-picker select {
+.seat-picker, .variant-picker { display: flex; align-items: center; gap: 8px; color: #82998e; font-size: 9px; letter-spacing: .12em; font-weight: 800; }
+.seat-picker select, .variant-picker select {
   color: #edf5ef; background: #10251d; border: 1px solid #365545;
   border-radius: 8px; padding: 8px 10px; outline: none;
 }
@@ -233,10 +233,10 @@ button:disabled { cursor: not-allowed; opacity: .42; }
   .brand-subtitle { font-size: 7px; }
   .table-meta { display: none; }
   .top-actions { gap: 6px; }
-  .seat-picker { gap: 4px; font-size: 7px; }
+  .seat-picker, .variant-picker { gap: 4px; font-size: 7px; }
   .capacity-switch { gap: 1px; padding: 2px; }
   .capacity-switch button { padding: 5px 5px; font-size: 7px; }
-  .seat-picker select { padding: 6px 5px; font-size: 10px; }
+  .seat-picker select, .variant-picker select { padding: 6px 5px; font-size: 10px; }
   .new-hand-button { padding: 7px 8px; font-size: 9px; }
   .table-stage { min-height: 290px; flex: 1 1 auto; }
   .felt { width: 76vw; height: 44vh; min-height: 210px; border-width: 8px; }
@@ -281,7 +281,7 @@ button:disabled { cursor: not-allowed; opacity: .42; }
 
 @media (max-width: 420px) {
   .brand-name { font-size: 11px; }
-  .seat-picker span { display: none; }
+  .seat-picker span, .variant-picker span { display: none; }
   .felt { width: 82vw; height: 41vh; }
   .seat-position { width: 68px; }
   .seat-card { width: 65px; }
