@@ -104,6 +104,10 @@ export default function App() {
   }, []);
 
   const createTestHand = useCallback(async (requestedVariant = variant) => {
+    if (session?.role !== "owner") {
+      setNotice("Table creation is available to Owners only.");
+      return;
+    }
     setBusy(true);
     setError("");
     setNotice("");
@@ -395,9 +399,11 @@ export default function App() {
           <div className="dashboard-heading">
             <div><span className="eyebrow">YOUR POKER ROOM</span><h2>Dashboard</h2></div>
             <div className="dashboard-tabs">
-              <button className={dashboardTab === "player" ? "active" : ""} onClick={() => setDashboardTab("player")}>Player</button>
-              <button className={dashboardTab === "owner" ? "active" : ""} onClick={() => setDashboardTab("owner")}>Owner</button>
-              <button className={dashboardTab === "find" ? "active" : ""} onClick={() => setDashboardTab("find")}>Find a game</button>
+              {session.role === "owner" ? (
+                <button className={dashboardTab === "owner" ? "active" : ""} onClick={() => setDashboardTab("owner")}>Owner</button>
+              ) : (
+                <button className={dashboardTab === "find" ? "active" : ""} onClick={() => setDashboardTab("find")}>Find a game</button>
+              )}
             </div>
           </div>
           {error && <div className="error-banner" role="status">{error}</div>}
@@ -407,7 +413,7 @@ export default function App() {
               <div className="card-kicker">PLAYER & OWNER SPACE</div>
               <h3>{dashboardTab === "owner" ? "Build your private poker room" : dashboardTab === "find" ? "Discover a table to join" : "Ready for your next hand?"}</h3>
               <p>{dashboardTab === "owner" ? "Set up a private table with your preferred game and seat capacity. Owner tools and club management are being built next." : dashboardTab === "find" ? "Browse and request seats at live tables once multiplayer discovery is connected. For now, open a demo table and test the game." : "Find a table, choose your game and enjoy private cards, betting controls and table chat."}</p>
-              <button className="primary-cta compact" onClick={createTestHand} disabled={busy}>{busy ? "Creating…" : dashboardTab === "owner" ? "Create private table" : dashboardTab === "find" ? "Open demo table" : "Play a hand"} <span>↗</span></button>
+              {session.role === "owner" && <button className="primary-cta compact" onClick={createTestHand} disabled={busy}>{busy ? "Creating…" : "Create private table"} <span>↗</span></button>}
             </div>
             <div className="dashboard-stat-card"><span>GAME FORMATS</span><b>03</b><small>Hold’em · PLO4 · PLO5</small></div>
             <div className="dashboard-stat-card"><span>TABLE CAPACITY</span><b>2–10</b><small>Flexible seat layout</small></div>
