@@ -142,3 +142,11 @@ def test_public_state_read_suppresses_only_pokerkit_no_reason_fold_warning():
         "There is no reason for this player to fold." in str(item.message)
         for item in recorded
     )
+
+
+def test_public_state_exposes_pokerkit_dealer_button_position():
+    state = _state_with_hole_cards()
+
+    view = get_public_hand_state(state)
+
+    assert view["button_index"] == state.button_index
