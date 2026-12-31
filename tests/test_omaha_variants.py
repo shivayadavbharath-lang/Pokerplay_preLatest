@@ -136,7 +136,7 @@ def test_plo4_and_plo5_game_states_evaluate_and_settle_showdown(
     # Complete pre-flop and all three post-flop betting rounds.
     state.check_or_call()
     state.check_or_call()
-    for cards in ("6c7d8h", "9s", "Tc"):
+    for cards in ("2c4d6h", "8s", "Tc"):
         state.burn_card("??")
         state.deal_board(cards)
         state.check_or_call()
