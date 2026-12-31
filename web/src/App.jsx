@@ -93,6 +93,8 @@ export default function App() {
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [activeTables, setActiveTables] = useState([]);
+  const [tablesLoading, setTablesLoading] = useState(false);
   const socketRef = useRef(null);
 
   const loadPlayerView = useCallback(async (handData, seat) => {
@@ -104,6 +106,48 @@ export default function App() {
     const data = await readJson(response);
     setView(data);
   }, []);
+
+  const loadActiveTables = useCallback(async () => {
+    setTablesLoading(true);
+    setError("");
+    try {
+      const response = await fetch(`${API_BASE}/tables`);
+      const data = await readJson(response);
+      setActiveTables(data.tables || []);
+    } catch (err) {
+      setError(err.message || "Unable to load active tables.");
+    } finally {
+      setTablesLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (session?.role === "player" && dashboardTab === "find") {
+      loadActiveTables();
+    }
+  }, [session?.role, dashboardTab, loadActiveTables]);
+
+  const requestJoinTable = async (table) => {
+    const seatIndex = table.available_seats?.[0];
+    if (seatIndex === undefined) return;
+    setError("");
+    try {
+      const response = await fetch(`${API_BASE}/hands/${table.table_id}/sit`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          seat_index: seatIndex,
+          player_name: session?.profile?.displayName || "Player",
+        }),
+      });
+      await readJson(response);
+      setNotice(`Seat request sent for ${table.variant}. You are waiting for the next hand; buy-in is 0.`);
+      await loadActiveTables();
+    } catch (err) {
+      setError(err.message || "Unable to request this seat.");
+      await loadActiveTables();
+    }
+  };
 
   const createTestHand = useCallback(async (requestedVariant = variant) => {
     if (!["owner", "master_owner"].includes(session?.role)) {
@@ -336,7 +380,7 @@ export default function App() {
         </div>
         <div className="main-nav"><span className="signed-in-as">{session.profile?.displayName || (session.role === "master_owner" ? "Master Owner" : ["owner", "master_owner"].includes(session.role) ? "Owner" : "Player")}</span><button onClick={signOut}>Sign out</button>
           <button className={screen === "lobby" ? "nav-active" : ""} onClick={() => setScreen("lobby")}>Lobby</button>
-          <button className={screen === "table" ? "nav-active" : ""} onClick={() => hand ? setScreen("table") : setNotice("Create a table first.")}>Table</button>
+          {hand && <button className={screen === "table" ? "nav-active" : ""} onClick={() => setScreen("table")}>Table</button>}
         </div>
         {screen === "table" && <div className="table-meta">
           <span className="live-dot" />
@@ -384,7 +428,7 @@ export default function App() {
                 ) : (
                   <button className="primary-cta" onClick={() => setDashboardTab("find")}>Find a game <span>↗</span></button>
                 )}
-                {["owner", "master_owner"].includes(session.role) && <button className="secondary-cta" onClick={() => setDashboardTab("find")}>Explore games</button>}
+
               </div>
               <div className="hero-proof"><span>♠</span> Private tables <i /> 2–10 seats <i /> NLHE · PLO4 · PLO5</div>
             </div>
@@ -418,13 +462,44 @@ export default function App() {
             <div className="dashboard-main-card">
               <div className="card-kicker">PLAYER & OWNER SPACE</div>
               <h3>{dashboardTab === "owner" ? "Build your private poker room" : dashboardTab === "find" ? "Discover a table to join" : "Ready for your next hand?"}</h3>
-              <p>{dashboardTab === "owner" ? "Set up a private table with your preferred game and seat capacity. Owner tools and club management are being built next." : dashboardTab === "find" ? "Browse and request seats at live tables once multiplayer discovery is connected. For now, open a demo table and test the game." : "Find a table, choose your game and enjoy private cards, betting controls and table chat."}</p>
+              <p>{dashboardTab === "owner" ? "Set up a private table with your preferred game and seat capacity." : dashboardTab === "find" ? "Choose an active table and request an open seat. Your request is sent to the table waiting list." : "Find a table, choose your game and enjoy private cards, betting controls and table chat."}</p>
               {["owner", "master_owner"].includes(session.role) && <button className="primary-cta compact" onClick={createTestHand} disabled={busy}>{busy ? "Creating…" : "Create private table"} <span>↗</span></button>}
             </div>
             <div className="dashboard-stat-card"><span>GAME FORMATS</span><b>03</b><small>Hold’em · PLO4 · PLO5</small></div>
             <div className="dashboard-stat-card"><span>TABLE CAPACITY</span><b>2–10</b><small>Flexible seat layout</small></div>
             <div className="dashboard-stat-card"><span>YOUR GAME</span><b>PREMIUM</b><small>Private tables and friendly play</small></div>
           </div>
+          {session.role === "player" && dashboardTab === "find" && (
+            <section className="dashboard-grid" aria-label="Active poker tables">
+              <div className="dashboard-main-card">
+                <div className="card-kicker">LIVE TABLES</div>
+                <h3>Available games</h3>
+                <button className="secondary-cta" type="button" onClick={loadActiveTables} disabled={tablesLoading}>
+                  {tablesLoading ? "Refreshing…" : "Refresh tables"}
+                </button>
+                {tablesLoading && <p>Loading active tables…</p>}
+                {!tablesLoading && activeTables.length === 0 && (
+                  <p>No active tables are available right now. Check again shortly.</p>
+                )}
+                {!tablesLoading && activeTables.map((table) => (
+                  <div className="lobby-info" key={table.table_id}>
+                    <div>
+                      <b>{table.variant} · {table.players_seated}/{table.table_capacity} seats</b>
+                      <small>{table.waiting_count} waiting · {table.available_seats.length} open seats</small>
+                    </div>
+                    <button
+                      className="primary-cta compact"
+                      type="button"
+                      disabled={!table.available_seats.length}
+                      onClick={() => requestJoinTable(table)}
+                    >
+                      {table.available_seats.length ? "Request to Join" : "Full"}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
           <div className="lobby-bottom-row">
             <div className="lobby-info"><span className="info-icon">♧</span><div><b>Fair play starts with the rules</b><small>Clear table rules and consistent game play.</small></div></div>
             <div className="lobby-info"><span className="info-icon">⌁</span><div><b>Designed for mobile</b><small>Responsive table layout for portrait and landscape screens.</small></div></div>
