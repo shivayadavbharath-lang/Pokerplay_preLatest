@@ -24,6 +24,7 @@ from app.engine import (
 from app.sessions import HAND_SESSIONS
 
 app = FastAPI(title="PokerPlay Premium API", version="0.2.0")
+DB_WRITE_TEST_RESULT = {"status": "not_run"}
 
 allowed_origins = [
     origin.strip()
@@ -87,6 +88,7 @@ def health():
         "status": "ok",
         "engine": "PokerKit",
         "supported_variants": ["NLHE", "PLO4", "PLO5"],
+        "database_write_test": DB_WRITE_TEST_RESULT,
     }
 
 
@@ -168,17 +170,11 @@ def run_startup_database_write_probe():
     """Run the one-off staging probe when explicitly enabled by an env flag."""
     if os.getenv("DATABASE_WRITE_TEST_ON_STARTUP", "").lower() != "true":
         return
+    global DB_WRITE_TEST_RESULT
     try:
-        result = database_write_test(os.getenv("DATABASE_WRITE_TEST_TOKEN"))
-        print(
-            "DATABASE_WRITE_TEST passed: "
-            f"insert={result['insert_permission']}, "
-            f"read_after_write={result['read_after_write']}, "
-            f"rollback={result['rollback']}, "
-            f"persistent_rows={result['persistent_probe_rows']}"
-        )
+        DB_WRITE_TEST_RESULT = database_write_test(os.getenv("DATABASE_WRITE_TEST_TOKEN"))
     except Exception as exc:
-        print(f"DATABASE_WRITE_TEST failed: {type(exc).__name__}")
+        DB_WRITE_TEST_RESULT = {"status": "failed", "error_type": type(exc).__name__}
 
 
 @app.post("/hands")
