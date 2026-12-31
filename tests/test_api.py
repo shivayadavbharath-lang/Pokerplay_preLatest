@@ -192,7 +192,7 @@ def test_local_vite_frontend_can_make_cors_preflight_request():
 
 
 
-def test_sit_request_adds_player_to_waiting_list_with_zero_buy_in():
+def test_sit_request_adds_player_to_waiting_list_with_declared_buy_in():
     hand = create_two_player_hand()
     hand_id = hand["hand_id"]
 
@@ -236,7 +236,7 @@ def test_sit_request_rejects_occupied_or_already_requested_seats():
     )
     duplicate = client.post(
         f"/hands/{hand_id}/sit",
-        json={"seat_index": 4},
+        json={"seat_index": 4, "buy_in": 100},
     )
 
     assert occupied.status_code == 409
