@@ -106,8 +106,8 @@ export default function App() {
   }, []);
 
   const createTestHand = useCallback(async (requestedVariant = variant) => {
-    if (session?.role !== "owner") {
-      setNotice("Table creation is available to Owners only.");
+    if (!["owner", "master_owner"].includes(session?.role)) {
+      setNotice("Table creation is available to Owner and Master Owner test accounts.");
       return;
     }
     setBusy(true);
@@ -312,19 +312,17 @@ export default function App() {
   const continueLogin = () => { if (!/^\d{10,15}$/.test(normalizedMobile) || (normalizedMobile.length === 12 && !normalizedMobile.startsWith("91"))) { setError("Enter a valid mobile number."); return; } setMobile(canonicalMobile); setError(""); setAuthStep("otp"); };
   const verifyDemoOtp = () => {
     if (otp !== "123456") { setError("Incorrect demo code. Please try again."); return; } setError("");
-    if (loginRole === "player") { const saved = findAndMigratePlayerProfile(canonicalMobile); if (!saved) { setAuthStep("profile"); return; } const next = { role:"player", mobile:canonicalMobile, profile:saved }; localStorage.setItem("pokerplay-demo-session",JSON.stringify(next)); setSession(next); setDashboardTab("player"); }
-    else { const next = { role:"owner", mobile:canonicalMobile }; localStorage.setItem("pokerplay-demo-session",JSON.stringify(next)); setSession(next); setDashboardTab("owner"); }
+    if (PORTAL_ROLE === "player") { const saved = findAndMigratePlayerProfile(canonicalMobile); if (!saved) { setAuthStep("profile"); return; } const next = { role:"player", mobile:canonicalMobile, profile:saved }; localStorage.setItem("pokerplay-demo-session",JSON.stringify(next)); setSession(next); setDashboardTab("player"); }
+    else { const next = { role:PORTAL_ROLE, mobile:canonicalMobile, testing:true }; localStorage.setItem("pokerplay-demo-session",JSON.stringify(next)); setSession(next); setDashboardTab("owner"); }
   };
   const savePlayerProfile = () => { if (!profileName.trim()) { setError("Enter your player display name."); return; } const profile = { displayName:profileName.trim(), city:profileCity.trim(), playerId:"PP-" + canonicalMobile.replace(/\D/g,"").slice(-6) }; localStorage.setItem("pokerplay-profile-" + canonicalMobile,JSON.stringify(profile)); const next = { role:"player",mobile:canonicalMobile,profile }; localStorage.setItem("pokerplay-demo-session",JSON.stringify(next)); setSession(next); setDashboardTab("player"); setError(""); };
   const signOut = () => { localStorage.removeItem("pokerplay-demo-session"); setSession(null); setHand(null); setView(null); setScreen("lobby"); setAuthStep("login"); setOtp(""); setMobile(""); };
   if (!session) return (
     <main className="app-shell auth-shell"><header className="topbar"><div className="brand-lockup"><div className="brand-mark">P</div><div><div className="brand-name">PokerPlay <span>Premium</span></div><div className="brand-subtitle">PRIVATE POKER CLUB</div></div></div></header>
     <section className="auth-wrap"><div className="auth-card"><div className="eyebrow">WELCOME TO YOUR POKER ROOM</div><h1>{authStep === "profile" ? "Create your player profile" : authStep === "otp" ? "Verify your number" : "Your game. Your table."}</h1><p>{authStep === "profile" ? "Create your player identity before entering the lobby." : authStep === "otp" ? "Enter the temporary verification code." : "Sign in to play with friends or manage your private club."}</p>{error && <div className="auth-error">{error}</div>}
-    {PORTAL === "master" && <div className="notice-banner">Master Owner access is reserved for a provisioned platform administrator. Secure account verification is being implemented.</div>}
-    {PORTAL === "owner" && <div className="notice-banner">Owner access will be enabled after server-side Owner account approval and verification are connected.</div>}
-    {PORTAL === "player" && authStep === "login" && <><div className="role-choice"><button className="chosen" type="button">Player</button></div><label className="auth-label">MOBILE NUMBER<input value={mobile} onChange={e=>setMobile(e.target.value)} inputMode="tel" placeholder="Enter mobile number" /></label><button className="primary-cta auth-submit" onClick={continueLogin}>SEND OTP <span>↗</span></button></>}
-    {PORTAL === "player" && authStep === "otp" && <><label className="auth-label">6-DIGIT OTP<input value={otp} onChange={e=>setOtp(e.target.value)} inputMode="numeric" maxLength={6} placeholder="Enter code" /></label><div className="demo-code">DEMO OTP <b>123456</b></div><button className="primary-cta auth-submit" onClick={verifyDemoOtp}>VERIFY & CONTINUE <span>↗</span></button><button className="auth-back" onClick={()=>setAuthStep("login")}>Change mobile number</button></>}
-    {PORTAL === "player" && authStep === "profile" && <><label className="auth-label">PLAYER DISPLAY NAME<input value={profileName} onChange={e=>setProfileName(e.target.value)} placeholder="Your name at the table" /></label><label className="auth-label">CITY<input value={profileCity} onChange={e=>setProfileCity(e.target.value)} placeholder="Your city (optional)" /></label><button className="primary-cta auth-submit" onClick={savePlayerProfile}>SAVE PROFILE & CONTINUE <span>↗</span></button></>}<div className="auth-foot">Private tables · Player identity · Mobile friendly</div></div></section></main>
+    {authStep === "login" && <><div className="role-choice"><button className="chosen" type="button">{PORTAL_ROLE === "master_owner" ? "Master Owner" : PORTAL_ROLE === "owner" ? "Owner" : "Player"}</button></div><label className="auth-label">MOBILE NUMBER<input value={mobile} onChange={e=>setMobile(e.target.value)} inputMode="tel" placeholder="Enter mobile number" /></label><button className="primary-cta auth-submit" onClick={continueLogin}>SEND OTP <span>↗</span></button></>}
+    {authStep === "otp" && <><label className="auth-label">6-DIGIT OTP<input value={otp} onChange={e=>setOtp(e.target.value)} inputMode="numeric" maxLength={6} placeholder="Enter code" /></label><div className="demo-code">TESTING OTP <b>123456</b></div><button className="primary-cta auth-submit" onClick={verifyDemoOtp}>VERIFY & CONTINUE <span>↗</span></button><button className="auth-back" onClick={()=>setAuthStep("login")}>Change mobile number</button></>}
+    {PORTAL_ROLE === "player" && authStep === "profile" && <><label className="auth-label">PLAYER DISPLAY NAME<input value={profileName} onChange={e=>setProfileName(e.target.value)} placeholder="Your name at the table" /></label><label className="auth-label">CITY<input value={profileCity} onChange={e=>setProfileCity(e.target.value)} placeholder="Your city (optional)" /></label><button className="primary-cta auth-submit" onClick={savePlayerProfile}>SAVE PROFILE & CONTINUE <span>↗</span></button></>}<div className="auth-foot">Private tables · Player identity · Mobile friendly</div></div></section></main>
   );
   return (
     <main className="app-shell">
@@ -336,7 +334,7 @@ export default function App() {
             <div className="brand-subtitle">PRIVATE POKER CLUB</div>
           </div>
         </div>
-        <div className="main-nav"><span className="signed-in-as">{session.profile?.displayName || (session.role === "owner" ? "Owner" : "Player")}</span><button onClick={signOut}>Sign out</button>
+        <div className="main-nav"><span className="signed-in-as">{session.profile?.displayName || (session.role === "master_owner" ? "Master Owner" : ["owner", "master_owner"].includes(session.role) ? "Owner" : "Player")}</span><button onClick={signOut}>Sign out</button>
           <button className={screen === "lobby" ? "nav-active" : ""} onClick={() => setScreen("lobby")}>Lobby</button>
           <button className={screen === "table" ? "nav-active" : ""} onClick={() => hand ? setScreen("table") : setNotice("Create a table first.")}>Table</button>
         </div>
@@ -379,14 +377,14 @@ export default function App() {
             <div className="hero-copy">
               <div className="eyebrow"><span className="live-dot" /> POKERPLAY PREMIUM · PRIVATE TABLES</div>
               <h1>Your game.<br /><em>Your table.</em></h1>
-              <p>{session.role === "owner" ? "Play Texas Hold’em and Pot-Limit Omaha with your friends. Set up a private table and invite your players." : "Find active tables, request a seat and play Texas Hold’em or Pot-Limit Omaha with friends."}</p>
+              <p>{["owner", "master_owner"].includes(session.role) ? "Play Texas Hold’em and Pot-Limit Omaha with your friends. Set up a private table and invite your players." : "Find active tables, request a seat and play Texas Hold’em or Pot-Limit Omaha with friends."}</p>
               <div className="hero-actions">
-                {session.role === "owner" ? (
+                {["owner", "master_owner"].includes(session.role) ? (
                   <button className="primary-cta" onClick={createTestHand} disabled={busy}>{busy ? "Creating table…" : "Create a table"} <span>↗</span></button>
                 ) : (
                   <button className="primary-cta" onClick={() => setDashboardTab("find")}>Find a game <span>↗</span></button>
                 )}
-                {session.role === "owner" && <button className="secondary-cta" onClick={() => setDashboardTab("find")}>Explore games</button>}
+                {["owner", "master_owner"].includes(session.role) && <button className="secondary-cta" onClick={() => setDashboardTab("find")}>Explore games</button>}
               </div>
               <div className="hero-proof"><span>♠</span> Private tables <i /> 2–10 seats <i /> NLHE · PLO4 · PLO5</div>
             </div>
@@ -407,7 +405,7 @@ export default function App() {
           <div className="dashboard-heading">
             <div><span className="eyebrow">YOUR POKER ROOM</span><h2>Dashboard</h2></div>
             <div className="dashboard-tabs">
-              {session.role === "owner" ? (
+              {["owner", "master_owner"].includes(session.role) ? (
                 <button className={dashboardTab === "owner" ? "active" : ""} onClick={() => setDashboardTab("owner")}>Owner</button>
               ) : (
                 <button className={dashboardTab === "find" ? "active" : ""} onClick={() => setDashboardTab("find")}>Find a game</button>
@@ -421,7 +419,7 @@ export default function App() {
               <div className="card-kicker">PLAYER & OWNER SPACE</div>
               <h3>{dashboardTab === "owner" ? "Build your private poker room" : dashboardTab === "find" ? "Discover a table to join" : "Ready for your next hand?"}</h3>
               <p>{dashboardTab === "owner" ? "Set up a private table with your preferred game and seat capacity. Owner tools and club management are being built next." : dashboardTab === "find" ? "Browse and request seats at live tables once multiplayer discovery is connected. For now, open a demo table and test the game." : "Find a table, choose your game and enjoy private cards, betting controls and table chat."}</p>
-              {session.role === "owner" && <button className="primary-cta compact" onClick={createTestHand} disabled={busy}>{busy ? "Creating…" : "Create private table"} <span>↗</span></button>}
+              {["owner", "master_owner"].includes(session.role) && <button className="primary-cta compact" onClick={createTestHand} disabled={busy}>{busy ? "Creating…" : "Create private table"} <span>↗</span></button>}
             </div>
             <div className="dashboard-stat-card"><span>GAME FORMATS</span><b>03</b><small>Hold’em · PLO4 · PLO5</small></div>
             <div className="dashboard-stat-card"><span>TABLE CAPACITY</span><b>2–10</b><small>Flexible seat layout</small></div>
