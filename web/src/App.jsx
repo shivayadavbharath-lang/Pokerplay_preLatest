@@ -39,6 +39,8 @@ function pushTemporaryBubble(setMessages, seat, text) {
 
 export default function App() {
   const [hand, setHand] = useState(null);
+  const [screen, setScreen] = useState("lobby");
+  const [dashboardTab, setDashboardTab] = useState("player");
   const [view, setView] = useState(null);
   const [selectedSeat, setSelectedSeat] = useState("0");
   const [capacity, setCapacity] = useState(9);
@@ -51,8 +53,6 @@ export default function App() {
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const started = useRef(false);
-  const chatEnd = useRef(null);
   const socketRef = useRef(null);
 
   const loadPlayerView = useCallback(async (handData, seat) => {
@@ -65,7 +65,7 @@ export default function App() {
     setView(data);
   }, []);
 
-  const createTestHand = useCallback(async () => {
+  const createTestHand = useCallback(async (requestedVariant = variant) => {
     setBusy(true);
     setError("");
     setNotice("");
@@ -74,7 +74,7 @@ export default function App() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          variant,
+          variant: requestedVariant,
           player_count: 2,
           starting_stack: 1_000,
           small_blind: 5,
@@ -84,6 +84,8 @@ export default function App() {
       });
       const data = await readJson(response);
       setHand(data);
+      setVariant(requestedVariant);
+      setScreen("table");
       const tableResponse = await fetch(`${API_BASE}/hands/${data.hand_id}/table`);
       const tableData = await readJson(tableResponse);
       setWaitingList(tableData.waiting_list || []);
@@ -100,17 +102,6 @@ export default function App() {
       setBusy(false);
     }
   }, [capacity, loadPlayerView, variant]);
-
-  useEffect(() => {
-    if (!started.current) {
-      started.current = true;
-      createTestHand();
-    }
-  }, [createTestHand]);
-
-  useEffect(() => {
-    chatEnd.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  }, [messages]);
 
   useEffect(() => {
     const token = hand?.seat_tokens?.[String(selectedSeat)];
@@ -284,6 +275,10 @@ export default function App() {
             <div className="brand-subtitle">POKERKIT ENGINE</div>
           </div>
         </div>
+        <div className="main-nav">
+          <button className={screen === "lobby" ? "nav-active" : ""} onClick={() => setScreen("lobby")}>Lobby</button>
+          <button className={screen === "table" ? "nav-active" : ""} onClick={() => hand ? setScreen("table") : setNotice("Create a table first.")}>Table</button>
+        </div>
         <div className="table-meta">
           <span className="live-dot" />
           <span>{view?.status === "complete" ? "HAND COMPLETE" : variant}</span>
@@ -297,7 +292,7 @@ export default function App() {
           </div>
           <label className="variant-picker">
             <span>GAME</span>
-            <select value={variant} onChange={(event) => setVariant(event.target.value)}>
+            <select value={variant} onChange={(event) => { const next = event.target.value; setVariant(next); createTestHand(next); }}>
               <option value="NLHE">Hold'em</option>
               <option value="PLO4">PLO4</option>
               <option value="PLO5">PLO5</option>
@@ -317,6 +312,61 @@ export default function App() {
         </div>
       </header>
 
+      {screen === "lobby" ? (
+        <section className="lobby-shell">
+          <div className="lobby-hero">
+            <div className="hero-copy">
+              <div className="eyebrow"><span className="live-dot" /> POKERPLAY PREMIUM · PRIVATE TABLES</div>
+              <h1>Your game.<br /><em>Your table.</em></h1>
+              <p>Play Texas Hold’em and Pot-Limit Omaha on a table powered by PokerKit. Set up a private table and invite your players.</p>
+              <div className="hero-actions">
+                <button className="primary-cta" onClick={createTestHand} disabled={busy}>{busy ? "Creating table…" : "Create a table"} <span>↗</span></button>
+                <button className="secondary-cta" onClick={() => setDashboardTab("find")}>Explore games</button>
+              </div>
+              <div className="hero-proof"><span>♠</span> PokerKit rules engine <i /> 2–10 seats <i /> NLHE · PLO4 · PLO5</div>
+            </div>
+            <div className="hero-visual">
+              <div className="hero-glow" />
+              <div className="hero-table">
+                <div className="hero-table-ring" />
+                <div className="hero-center-mark">P</div>
+                <div className="hero-pot">POT <b>1,250</b></div>
+                <div className="hero-board"><span>A♠</span><span>K♥</span><span>Q♦</span><span>J♣</span><span>10♠</span></div>
+                <div className="hero-seat hero-seat-a"><span>BY</span><b>YOU</b></div>
+                <div className="hero-seat hero-seat-b"><span>JD</span><b>PLAYER 02</b></div>
+                <div className="hero-seat hero-seat-c"><span>AK</span><b>PLAYER 03</b></div>
+              </div>
+              <div className="hero-float-card"><span>TABLE STATUS</span><b><i /> READY TO PLAY</b><small>Private · PokerKit powered</small></div>
+            </div>
+          </div>
+          <div className="dashboard-heading">
+            <div><span className="eyebrow">YOUR POKER ROOM</span><h2>Dashboard</h2></div>
+            <div className="dashboard-tabs">
+              <button className={dashboardTab === "player" ? "active" : ""} onClick={() => setDashboardTab("player")}>Player</button>
+              <button className={dashboardTab === "owner" ? "active" : ""} onClick={() => setDashboardTab("owner")}>Owner</button>
+              <button className={dashboardTab === "find" ? "active" : ""} onClick={() => setDashboardTab("find")}>Find a game</button>
+            </div>
+          </div>
+          {error && <div className="error-banner" role="status">{error}</div>}
+          {notice && <div className="notice-banner" role="status">{notice}</div>}
+          <div className="dashboard-grid">
+            <div className="dashboard-main-card">
+              <div className="card-kicker">PLAYER & OWNER SPACE</div>
+              <h3>Ready for your next hand?</h3>
+              <p>Open a PokerKit-powered demo table, choose Hold’em or Omaha, and test private cards, seat layout, betting controls and table chat.</p>
+              <button className="primary-cta compact" onClick={createTestHand} disabled={busy}>{busy ? "Creating…" : "Open demo table"} <span>↗</span></button>
+            </div>
+            <div className="dashboard-stat-card"><span>GAME FORMATS</span><b>03</b><small>Hold’em · PLO4 · PLO5</small></div>
+            <div className="dashboard-stat-card"><span>TABLE CAPACITY</span><b>2–10</b><small>Flexible seat layout</small></div>
+            <div className="dashboard-stat-card"><span>GAME ENGINE</span><b>POKERKIT</b><small>Rules, betting and settlement</small></div>
+          </div>
+          <div className="lobby-bottom-row">
+            <div className="lobby-info"><span className="info-icon">♧</span><div><b>Fair play starts with the rules</b><small>Betting limits, turn order, hand evaluation and pots are handled by PokerKit.</small></div></div>
+            <div className="lobby-info"><span className="info-icon">⌁</span><div><b>Designed for mobile</b><small>Responsive table layout for portrait and landscape screens.</small></div></div>
+          </div>
+          <div className="preview-disclaimer">EARLY WEB APP PREVIEW · SIGN-IN, REAL INVITES AND PERSISTENT TABLES ARE STILL IN DEVELOPMENT</div>
+        </section>
+      ) : <>
       {error && <div className="error-banner" role="status">{error}</div>}
       {notice && <div className="notice-banner" role="status">{notice}</div>}
 
@@ -440,9 +490,10 @@ export default function App() {
       </section>
 
       <footer className="bottom-note">
-        <span>DEVELOPMENT PREVIEW</span>
-        <span>Sessions are in memory only · not a production multiplayer table yet</span>
+        <span>POKERPLAY PREMIUM</span>
+        <span>Development table · Sessions currently held in memory</span>
       </footer>
+      </>}
     </main>
   );
 }
