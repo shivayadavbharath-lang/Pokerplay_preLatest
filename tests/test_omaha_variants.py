@@ -102,3 +102,43 @@ def test_omaha_evaluator_uses_exactly_two_hole_and_three_board_cards(
 
     assert hand == OmahaHoldemHand("6c7c8s9sTc")
     assert game_class.hole_dealing_count in (4, 5)
+
+
+
+@pytest.mark.parametrize(
+    ("game_class", "player_one_hole", "player_two_hole"),
+    [
+        (PotLimitOmahaHoldem, "AsAdKcKd", "QhQdJcJh"),
+        (PotLimitOmahaFiveCardHoldem, "AsAdKcKdQs", "QhQdJcJhTs"),
+    ],
+    ids=("plo4-full-showdown", "plo5-full-showdown"),
+)
+def test_plo4_and_plo5_game_states_evaluate_and_settle_showdown(
+    game_class, player_one_hole, player_two_hole
+):
+    """Verify the actual PokerKit game state evaluates PLO4 and PLO5 hands."""
+    state = game_class.create_state(
+        MANUAL_OMAHA_AUTOMATIONS,
+        True,
+        0,
+        (1, 2),
+        2,
+        1_000,
+        2,
+    )
+    state.deal_hole(player_one_hole)
+    state.deal_hole(player_two_hole)
+
+    # Complete pre-flop and all three post-flop betting rounds.
+    state.check_or_call()
+    state.check_or_call()
+    for cards in ("6c7d8h", "9s", "Tc"):
+        state.burn_card("??")
+        state.deal_board(cards)
+        state.check_or_call()
+        state.check_or_call()
+
+    assert state.status is False
+    assert state.stacks[0] > state.stacks[1]
+    assert sum(state.stacks) == 2_000
+    assert state.total_pot_amount == 0
