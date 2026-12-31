@@ -6,6 +6,8 @@ implemented.
 """
 
 import os
+import secrets
+import uuid
 from typing import Literal
 
 from fastapi import FastAPI, Header, HTTPException, WebSocket, WebSocketDisconnect
@@ -85,6 +87,79 @@ def health():
         "status": "ok",
         "engine": "PokerKit",
         "supported_variants": ["NLHE", "PLO4", "PLO5"],
+    }
+
+
+@app.post("/_ops/db-write-test")
+def database_write_test(
+    x_db_test_token: str | None = Header(default=None, alias="X-DB-Test-Token"),
+):
+    """Verify INSERT/SELECT permissions against the real rake ledger, then roll back.
+
+    This temporary operational probe never leaves a row behind. It is disabled
+    unless both DATABASE_URL and DATABASE_WRITE_TEST_TOKEN are configured.
+    """
+    expected_token = os.getenv("DATABASE_WRITE_TEST_TOKEN")
+    database_url = os.getenv("DATABASE_URL")
+    if not expected_token or not database_url:
+        raise HTTPException(status_code=404, detail="Not found")
+    if not x_db_test_token or not secrets.compare_digest(x_db_test_token, expected_token):
+        raise HTTPException(status_code=404, detail="Not found")
+
+    try:
+        import psycopg
+    except ImportError as exc:
+        raise HTTPException(status_code=503, detail="Database driver is unavailable") from exc
+
+    probe_id = "__write_probe__:" + str(uuid.uuid4())
+    try:
+        with psycopg.connect(database_url, connect_timeout=8) as connection:
+            try:
+                with connection.cursor() as cursor:
+                    cursor.execute(
+                        """
+                        INSERT INTO public.pokerkit_rake_ledger
+                            (table_id, owner_phone, room_code, owner_id,
+                             hand_number, variant, gross_pot, rake)
+                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                        RETURNING table_id, gross_pot, rake
+                        """,
+                        (probe_id, "__write_probe__", "__write_probe__",
+                         "__write_probe__", 0, "TEST", 100, 5),
+                    )
+                    inserted = cursor.fetchone()
+                    cursor.execute(
+                        "SELECT COUNT(*) FROM public.pokerkit_rake_ledger WHERE table_id = %s",
+                        (probe_id,),
+                    )
+                    visible_count = cursor.fetchone()[0]
+                if not inserted or inserted[0] != probe_id or visible_count != 1:
+                    raise RuntimeError("Write/read-back verification failed")
+            finally:
+                connection.rollback()
+
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "SELECT COUNT(*) FROM public.pokerkit_rake_ledger WHERE table_id = %s",
+                    (probe_id,),
+                )
+                remaining_count = cursor.fetchone()[0]
+        if remaining_count != 0:
+            raise RuntimeError("Probe rollback verification failed")
+    except Exception as exc:
+        # Do not return connection details, SQL, or credentials to the caller.
+        raise HTTPException(
+            status_code=503,
+            detail=f"Database write test failed ({type(exc).__name__})",
+        ) from exc
+
+    return {
+        "status": "passed",
+        "database": "connected",
+        "insert_permission": "verified",
+        "read_after_write": "verified",
+        "rollback": "verified",
+        "persistent_probe_rows": 0,
     }
 
 
