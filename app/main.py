@@ -92,68 +92,53 @@ def health():
     }
 
 
-@app.post("/_ops/db-write-test")
-def database_write_test(
-    x_db_test_token: str | None = Header(default=None, alias="X-DB-Test-Token"),
-):
-    """Verify INSERT/SELECT permissions against the real rake ledger, then roll back.
-
-    This temporary operational probe never leaves a row behind. It is disabled
-    unless both DATABASE_URL and DATABASE_WRITE_TEST_TOKEN are configured.
-    """
-    expected_token = os.getenv("DATABASE_WRITE_TEST_TOKEN")
+def _run_database_write_probe():
+    """Run a rollback-only INSERT/SELECT probe against the configured PostgreSQL DB."""
     database_url = os.getenv("DATABASE_URL")
-    if not expected_token or not database_url:
-        raise HTTPException(status_code=404, detail="Not found")
-    if not x_db_test_token or not secrets.compare_digest(x_db_test_token, expected_token):
-        raise HTTPException(status_code=404, detail="Not found")
-
+    if not database_url:
+        raise RuntimeError("DATABASE_URL_MISSING")
     try:
         import psycopg
     except ImportError as exc:
-        raise HTTPException(status_code=503, detail="Database driver is unavailable") from exc
+        raise RuntimeError("PSYCOPG_DRIVER_MISSING") from exc
 
     probe_id = "__write_probe__:" + str(uuid.uuid4())
     try:
         with psycopg.connect(database_url, connect_timeout=8) as connection:
-            try:
-                with connection.cursor() as cursor:
-                    cursor.execute(
-                        """
-                        INSERT INTO public.pokerkit_rake_ledger
-                            (table_id, owner_phone, room_code, owner_id,
-                             hand_number, variant, gross_pot, rake)
-                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
-                        RETURNING table_id, gross_pot, rake
-                        """,
-                        (probe_id, "__write_probe__", "__write_probe__",
-                         "__write_probe__", 0, "TEST", 100, 5),
-                    )
-                    inserted = cursor.fetchone()
-                    cursor.execute(
-                        "SELECT COUNT(*) FROM public.pokerkit_rake_ledger WHERE table_id = %s",
-                        (probe_id,),
-                    )
-                    visible_count = cursor.fetchone()[0]
-                if not inserted or inserted[0] != probe_id or visible_count != 1:
-                    raise RuntimeError("Write/read-back verification failed")
-            finally:
-                connection.rollback()
-
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    """
+                    INSERT INTO public.pokerkit_rake_ledger
+                        (table_id, owner_phone, room_code, owner_id,
+                         hand_number, variant, gross_pot, rake)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                    RETURNING table_id, gross_pot, rake
+                    """,
+                    (probe_id, "__write_probe__", "__write_probe__",
+                     "__write_probe__", 0, "TEST", 100, 5),
+                )
+                inserted = cursor.fetchone()
+                cursor.execute(
+                    "SELECT COUNT(*) FROM public.pokerkit_rake_ledger WHERE table_id = %s",
+                    (probe_id,),
+                )
+                visible_count = cursor.fetchone()[0]
+            if not inserted or inserted[0] != probe_id or visible_count != 1:
+                raise RuntimeError("WRITE_READBACK_MISMATCH")
+            connection.rollback()
             with connection.cursor() as cursor:
                 cursor.execute(
                     "SELECT COUNT(*) FROM public.pokerkit_rake_ledger WHERE table_id = %s",
                     (probe_id,),
                 )
                 remaining_count = cursor.fetchone()[0]
-        if remaining_count != 0:
-            raise RuntimeError("Probe rollback verification failed")
+            if remaining_count != 0:
+                raise RuntimeError("ROLLBACK_VERIFICATION_FAILED")
+    except RuntimeError:
+        raise
     except Exception as exc:
-        # Do not return connection details, SQL, or credentials to the caller.
-        raise HTTPException(
-            status_code=503,
-            detail=f"Database write test failed ({type(exc).__name__})",
-        ) from exc
+        # Return only the exception class; never expose credentials or connection strings.
+        raise RuntimeError(type(exc).__name__) from exc
 
     return {
         "status": "passed",
@@ -165,16 +150,32 @@ def database_write_test(
     }
 
 
+@app.post("/_ops/db-write-test")
+def database_write_test(
+    x_db_test_token: str | None = Header(default=None, alias="X-DB-Test-Token"),
+):
+    """Protected, temporary database write-permission diagnostic."""
+    expected_token = os.getenv("DATABASE_WRITE_TEST_TOKEN")
+    if not expected_token or not os.getenv("DATABASE_URL"):
+        raise HTTPException(status_code=404, detail="Not found")
+    if not x_db_test_token or not secrets.compare_digest(x_db_test_token, expected_token):
+        raise HTTPException(status_code=404, detail="Not found")
+    try:
+        return _run_database_write_probe()
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=f"Database write test failed ({str(exc)})") from exc
+
+
 @app.on_event("startup")
 def run_startup_database_write_probe():
-    """Run the one-off staging probe when explicitly enabled by an env flag."""
+    """Run the one-off staging probe without routing through the HTTP handler."""
     if os.getenv("DATABASE_WRITE_TEST_ON_STARTUP", "").lower() != "true":
         return
     global DB_WRITE_TEST_RESULT
     try:
-        DB_WRITE_TEST_RESULT = database_write_test(os.getenv("DATABASE_WRITE_TEST_TOKEN"))
+        DB_WRITE_TEST_RESULT = _run_database_write_probe()
     except Exception as exc:
-        DB_WRITE_TEST_RESULT = {"status": "failed", "error_type": type(exc).__name__}
+        DB_WRITE_TEST_RESULT = {"status": "failed", "error_type": str(exc) or type(exc).__name__}
 
 
 @app.post("/hands")
