@@ -373,7 +373,7 @@ export default function App() {
   const savePlayerProfile = () => { if (!profileName.trim()) { setError("Enter your player display name."); return; } const profile = { displayName:profileName.trim(), city:profileCity.trim(), playerId:"PP-" + canonicalMobile.replace(/\D/g,"").slice(-6) }; localStorage.setItem("pokerplay-profile-" + canonicalMobile,JSON.stringify(profile)); const next = { role:"player",mobile:canonicalMobile,profile }; localStorage.setItem("pokerplay-demo-session",JSON.stringify(next)); setSession(next); setDashboardTab("player"); setError(""); };
   const signOut = () => { localStorage.removeItem("pokerplay-demo-session"); setSession(null); setHand(null); setView(null); setScreen("lobby"); setAuthStep("login"); setOtp(""); setMobile(""); };
   if (!session) return (
-    <main className="app-shell auth-shell"><header className="topbar"><div className="brand-lockup"><div className="brand-mark">P</div><div><div className="brand-name">PokerPlay <span>Premium</span></div><div className="brand-subtitle">PRIVATE POKER CLUB</div></div></div></header>
+    <main className="app-shell auth-shell"><header className="topbar"><div className="brand-lockup"><div className="brand-mark">P</div><div><div className="brand-name">POKERPLAY <span>PREMIUM</span></div><div className="brand-subtitle">PRIVATE POKER CLUB</div></div></div></header>
     <section className="auth-wrap"><div className="auth-card"><div className="eyebrow">WELCOME TO YOUR POKER ROOM</div><h1>{authStep === "profile" ? "Create your player profile" : authStep === "otp" ? "Verify your number" : "Your game. Your table."}</h1><p>{authStep === "profile" ? "Create your player identity before entering the lobby." : authStep === "otp" ? "Enter the temporary verification code." : "Sign in to play with friends or manage your private club."}</p>{error && <div className="auth-error">{error}</div>}
     {authStep === "login" && <><div className="role-choice"><button className="chosen" type="button">{PORTAL_ROLE === "master_owner" ? "Master Owner" : PORTAL_ROLE === "owner" ? "Owner" : "Player"}</button></div><label className="auth-label">MOBILE NUMBER<input value={mobile} onChange={e=>setMobile(e.target.value)} inputMode="tel" placeholder="Enter mobile number" /></label><button className="primary-cta auth-submit" onClick={continueLogin}>SEND OTP <span>↗</span></button></>}
     {authStep === "otp" && <><label className="auth-label">6-DIGIT OTP<input value={otp} onChange={e=>setOtp(e.target.value)} inputMode="numeric" maxLength={6} placeholder="Enter code" /></label><div className="demo-code">TESTING OTP <b>123456</b></div><button className="primary-cta auth-submit" onClick={verifyDemoOtp}>VERIFY & CONTINUE <span>↗</span></button><button className="auth-back" onClick={()=>setAuthStep("login")}>Change mobile number</button></>}
@@ -385,7 +385,7 @@ export default function App() {
         <div className="brand-lockup">
           <div className="brand-mark">P</div>
           <div>
-            <div className="brand-name">PokerPlay <span>Premium</span></div>
+            <div className="brand-name">POKERPLAY <span>PREMIUM</span></div>
             <div className="brand-subtitle">PRIVATE POKER CLUB</div>
           </div>
         </div>
