@@ -172,6 +172,10 @@ def test_default_state_automatically_deals_and_runs_out_community_cards():
         state.check_or_call()
         assert len(state.board_cards) == expected_count
 
+    # Complete the river betting round after the fifth community card.
+    state.check_or_call()
+    state.check_or_call()
+
     assert state.status is False
     assert state.total_pot_amount == 0
     assert sum(state.stacks) == 2_000
