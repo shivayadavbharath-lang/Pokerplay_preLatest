@@ -28,6 +28,8 @@ def test_action_adapter_routes_raise_and_call_through_pokerkit():
 def test_action_adapter_routes_fold_through_pokerkit():
     state = _state_with_hole_cards()
 
+    # Make the acting player face a bet so folding is a meaningful action.
+    apply_player_action(state, "raise_to", 30)
     apply_player_action(state, "fold")
 
     assert state.status is False
@@ -65,3 +67,12 @@ def test_public_state_does_not_expose_private_hole_cards():
     assert "hole_cards" not in view
     assert "As" not in str(view)
     assert "Kc" not in str(view)
+
+
+def test_public_state_serializes_pokerkit_boards_as_card_strings():
+    state = _state_with_hole_cards()
+
+    view = get_public_hand_state(state)
+
+    assert view["boards"] == [[]]
+    assert view["board"] == []
