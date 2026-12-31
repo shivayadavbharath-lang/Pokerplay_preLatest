@@ -74,7 +74,7 @@ def test_public_state_serializes_pokerkit_boards_as_card_strings():
 
     view = get_public_hand_state(state)
 
-    assert view["boards"] == [[]]
+    assert view["boards"] == []
     assert view["board"] == []
 
 
