@@ -216,8 +216,7 @@ button:disabled { cursor: not-allowed; opacity: .42; }
   border: 1px solid #314a3c; color: #eef5ef; background: #0b1d16; outline: none; font-size: 10px;
 }
 .chat-compose button { padding: 0 10px; border: 0; border-radius: 7px; background: #d5b47c; color: #162019; font-size: 9px; font-weight: 900; }
-.chat-history { min-height: 14px; max-height: 32px; overflow: auto; color: #80998b; font-size: 8px; }
-.chat-line b { color: #d8bd8f; }
+.chat-hint { color: #718b7c; font-size: 8px; }
 
 .bottom-note {
   min-height: 22px; padding: 4px 20px; display: flex; justify-content: space-between;
@@ -277,7 +276,6 @@ button:disabled { cursor: not-allowed; opacity: .42; }
   .chat-heading { font-size: 8px; }
   .quick-phrases button { padding: 4px 6px; font-size: 7px; }
   .chat-compose input { height: 28px; }
-  .chat-history { display: none; }
   .bottom-note { min-height: 18px; padding: 3px 9px; font-size: 6px; }
 }
 
