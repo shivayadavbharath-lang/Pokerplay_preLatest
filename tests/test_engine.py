@@ -82,6 +82,7 @@ def test_raise_reraise_call_then_fold_settles_hand():
 
     state.burn_card("??")
     state.deal_board("2c3d4h")
+    state.complete_bet_or_raise_to(30)
     state.fold()
 
     assert state.status is False
@@ -148,3 +149,29 @@ def test_three_player_all_in_creates_main_and_side_pots():
     assert pot_amounts == (150, 100)
     assert tuple(pot.player_indices for pot in state.pots) == ((0, 1, 2), (1, 2))
     assert sum(state.stacks) + sum(pot_amounts) == 350
+
+
+
+def test_default_state_automatically_deals_and_runs_out_community_cards():
+    """Production state uses PokerKit automation for dealing and all streets."""
+    from app.engine import get_public_hand_state
+
+    state = create_holdem_state(player_count=2, starting_stack=1_000)
+
+    assert [len(cards) for cards in state.hole_cards] == [2, 2]
+    assert get_public_hand_state(state)["board"] == []
+
+    # Pre-flop call/check automatically starts the flop.
+    state.check_or_call()
+    state.check_or_call()
+    assert len(state.board_cards) == 3
+
+    # PokerKit automatically burns/deals the turn and river after each round.
+    for expected_count in (4, 5):
+        state.check_or_call()
+        state.check_or_call()
+        assert len(state.board_cards) == expected_count
+
+    assert state.status is False
+    assert state.total_pot_amount == 0
+    assert sum(state.stacks) == 2_000
