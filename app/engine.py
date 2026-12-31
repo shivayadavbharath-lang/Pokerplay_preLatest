@@ -4,6 +4,8 @@ PokerKit owns all betting, turn order, legal-action, pot and settlement rules.
 This module only validates requests against PokerKit and translates UI actions.
 """
 
+import warnings
+
 from pokerkit import Automation, Mode, NoLimitTexasHoldem
 
 
@@ -130,7 +132,16 @@ def get_public_hand_state(state) -> dict:
     """Return public table state without exposing any player's private cards."""
     actor_index = state.actor_index
     can_check_or_call = state.can_check_or_call()
-    can_fold = state.can_fold()
+    # PokerKit warns (but still returns True) when folding is possible but
+    # there is no outstanding wager. That is an informational warning, not
+    # an illegal state; suppress only this expected warning while reading UI.
+    with warnings.catch_warnings():
+        warnings.filterwarnings(
+            "ignore",
+            message="There is no reason for this player to fold.",
+            category=UserWarning,
+        )
+        can_fold = state.can_fold()
     can_raise = state.can_complete_bet_or_raise_to()
 
     runout_count = max((len(slot) for slot in state.board_cards), default=1)
