@@ -1,11 +1,24 @@
-"""Minimal PokerPlay API; PokerKit remains the poker rules engine."""
+"""PokerPlay API backed by PokerKit.
 
-from fastapi import FastAPI, HTTPException
+The in-memory session/token layer is for development and automated tests only.
+Do not deploy this API until durable storage and real user authentication are
+implemented.
+"""
+
+from typing import Literal
+
+from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 
-from app.engine import create_holdem_state
+from app.engine import (
+    apply_player_action,
+    create_holdem_state,
+    get_player_hand_state,
+    get_public_hand_state,
+)
+from app.sessions import HAND_SESSIONS
 
-app = FastAPI(title="PokerPlay Premium API", version="0.1.0")
+app = FastAPI(title="PokerPlay Premium API", version="0.2.0")
 
 
 class NewHandRequest(BaseModel):
@@ -15,9 +28,32 @@ class NewHandRequest(BaseModel):
     big_blind: int = Field(default=10, gt=0)
 
 
+class PlayerActionRequest(BaseModel):
+    action: Literal["fold", "check", "call", "raise_to"]
+    amount: int | None = Field(default=None, gt=0)
+
+
+def get_hand_session(hand_id: str):
+    session = HAND_SESSIONS.get(hand_id)
+    if session is None:
+        raise HTTPException(status_code=404, detail="Hand not found")
+    return session
+
+
+def get_seat_index(session, seat_token: str | None) -> int:
+    player_index = HAND_SESSIONS.resolve_player(session, seat_token)
+    if player_index is None:
+        raise HTTPException(status_code=401, detail="A valid seat token is required")
+    return player_index
+
+
 @app.get("/health")
 def health():
-    return {"status": "ok", "engine": "PokerKit", "variant": "No-Limit Texas Hold'em"}
+    return {
+        "status": "ok",
+        "engine": "PokerKit",
+        "variant": "No-Limit Texas Hold'em",
+    }
 
 
 @app.post("/hands")
@@ -32,12 +68,52 @@ def create_hand(request: NewHandRequest):
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
+    hand_id, _, seat_tokens = HAND_SESSIONS.create(state)
     return {
+        "hand_id": hand_id,
         "status": "created",
         "engine": "PokerKit",
         "variant": "No-Limit Texas Hold'em",
         "player_count": request.player_count,
-        "starting_stacks": list(state.stacks),
-        "small_blind": request.small_blind,
-        "big_blind": request.big_blind,
+        "seat_tokens": seat_tokens,
+        "state": get_public_hand_state(state),
     }
+
+
+@app.get("/hands/{hand_id}")
+def get_hand(hand_id: str):
+    session = get_hand_session(hand_id)
+    with session.lock:
+        return get_public_hand_state(session.state)
+
+
+@app.get("/hands/{hand_id}/view")
+def get_player_view(
+    hand_id: str,
+    seat_token: str | None = Header(default=None, alias="X-Seat-Token"),
+):
+    session = get_hand_session(hand_id)
+    player_index = get_seat_index(session, seat_token)
+    with session.lock:
+        return get_player_hand_state(session.state, player_index)
+
+
+@app.post("/hands/{hand_id}/actions")
+def submit_player_action(
+    hand_id: str,
+    request: PlayerActionRequest,
+    seat_token: str | None = Header(default=None, alias="X-Seat-Token"),
+):
+    session = get_hand_session(hand_id)
+    player_index = get_seat_index(session, seat_token)
+
+    with session.lock:
+        if session.state.actor_index != player_index:
+            raise HTTPException(status_code=409, detail="It is not this player's turn")
+
+        try:
+            apply_player_action(session.state, request.action, request.amount)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+        return get_player_hand_state(session.state, player_index)
