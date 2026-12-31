@@ -44,11 +44,21 @@ class NewHandRequest(BaseModel):
     starting_stack: int = Field(default=1_000, gt=0)
     small_blind: int = Field(default=5, gt=0)
     big_blind: int = Field(default=10, gt=0)
+    table_capacity: int = Field(default=9, ge=2, le=10)
 
 
 class PlayerActionRequest(BaseModel):
     action: Literal["fold", "check", "call", "raise_to"]
     amount: int | None = Field(default=None, gt=0)
+
+
+class SitRequest(BaseModel):
+    seat_index: int = Field(ge=0, le=9)
+    player_name: str = Field(default="Guest", min_length=1, max_length=32)
+
+
+class TableCapacityRequest(BaseModel):
+    table_capacity: int = Field(ge=2, le=10)
 
 
 def get_hand_session(hand_id: str):
@@ -76,6 +86,9 @@ def health():
 
 @app.post("/hands")
 def create_hand(request: NewHandRequest):
+    if request.player_count > request.table_capacity:
+        raise HTTPException(status_code=422, detail="player_count cannot exceed table_capacity")
+
     try:
         state = create_holdem_state(
             player_count=request.player_count,
@@ -86,13 +99,14 @@ def create_hand(request: NewHandRequest):
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
-    hand_id, _, seat_tokens = HAND_SESSIONS.create(state)
+    hand_id, _, seat_tokens = HAND_SESSIONS.create(state, request.table_capacity)
     return {
         "hand_id": hand_id,
         "status": "created",
         "engine": "PokerKit",
         "variant": "No-Limit Texas Hold'em",
         "player_count": request.player_count,
+        "table_capacity": request.table_capacity,
         "seat_tokens": seat_tokens,
         "state": get_public_hand_state(state),
     }
@@ -135,3 +149,49 @@ def submit_player_action(
             raise HTTPException(status_code=422, detail=str(exc)) from exc
 
         return get_player_hand_state(session.state, player_index)
+
+
+
+@app.get("/hands/{hand_id}/table")
+def get_table(hand_id: str):
+    session = get_hand_session(hand_id)
+    with session.lock:
+        return {
+            "state": get_public_hand_state(session.state),
+            "table_capacity": session.table_capacity,
+            "waiting_list": [
+                {
+                    "seat_index": item["seat_index"],
+                    "player_name": item["player_name"],
+                    "status": item["status"],
+                    "buy_in": item["buy_in"],
+                }
+                for item in session.waiting_list
+            ],
+        }
+
+
+@app.post("/hands/{hand_id}/capacity")
+def update_table_capacity(hand_id: str, request: TableCapacityRequest):
+    session = get_hand_session(hand_id)
+    with session.lock:
+        try:
+            HAND_SESSIONS.change_capacity(session, request.table_capacity)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        return {"table_capacity": session.table_capacity}
+
+
+@app.post("/hands/{hand_id}/sit")
+def request_table_seat(hand_id: str, request: SitRequest):
+    session = get_hand_session(hand_id)
+    with session.lock:
+        try:
+            result = HAND_SESSIONS.request_seat(
+                session,
+                request.seat_index,
+                request.player_name,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        return result
