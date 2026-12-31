@@ -3,6 +3,7 @@ import pytest
 from app.engine import (
     apply_player_action,
     create_manual_holdem_state,
+    get_player_hand_state,
     get_public_hand_state,
 )
 
@@ -99,3 +100,25 @@ def test_action_adapter_completes_preflop_through_river_checkdown():
     assert state.total_pot_amount == 0
     assert sum(state.stacks) == initial_chips
     assert len(get_public_hand_state(state)["board"]) == 5
+
+
+
+def test_player_view_includes_only_that_players_private_cards():
+    state = _state_with_hole_cards()
+
+    player_view = get_player_hand_state(state, 0)
+    opponent_cards = [str(card) for card in state.hole_cards[1]]
+
+    assert player_view["hole_cards"] == [
+        str(card) for card in state.hole_cards[0]
+    ]
+    assert player_view["player_index"] == 0
+    assert not set(opponent_cards).intersection(player_view["hole_cards"])
+    assert "hole_cards" not in get_public_hand_state(state)
+
+
+def test_player_view_rejects_invalid_player_index():
+    state = _state_with_hole_cards()
+
+    with pytest.raises(ValueError, match="outside this hand"):
+        get_player_hand_state(state, 2)
