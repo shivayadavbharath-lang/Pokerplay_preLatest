@@ -2,13 +2,13 @@ import pytest
 
 from app.engine import (
     apply_player_action,
-    create_holdem_state,
+    create_manual_holdem_state,
     get_public_hand_state,
 )
 
 
 def _state_with_hole_cards():
-    state = create_holdem_state(player_count=2, starting_stack=1_000)
+    state = create_manual_holdem_state(player_count=2, starting_stack=1_000)
     state.deal_hole("AsAd")
     state.deal_hole("KcKd")
     return state
