@@ -412,3 +412,14 @@ button:disabled { cursor: not-allowed; opacity: .42; }
 .seat-avatar-row { display: flex; align-items: center; justify-content: center; gap: 5px; }
 .dealer-button { width: 17px; height: 17px; display: grid; place-items: center; border: 1px solid #8f805f; border-radius: 50%; color: #1a241d; background: linear-gradient(145deg,#f2e6c9,#bba77e); box-shadow: 0 2px 5px rgba(0,0,0,.35); font-size: 8px; font-weight: 1000; }
 @media (max-width: 760px) { .dealer-button { width: 14px; height: 14px; font-size: 7px; } }
+
+.sit-modal-backdrop { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 18px; background: rgba(1,9,6,.76); backdrop-filter: blur(8px); }
+.sit-modal { position: relative; width: min(100%,390px); padding: 25px; border: 1px solid rgba(218,184,126,.28); border-radius: 16px; background: linear-gradient(145deg,#142c20,#081911); box-shadow: 0 25px 80px rgba(0,0,0,.55); }
+.sit-modal h3 { margin: 10px 0 7px; color: #f1f4ed; font-family: Georgia,serif; font-size: 27px; font-weight: 500; }
+.sit-modal p { margin: 0 0 18px; color: #91a99a; font-size: 11px; line-height: 1.6; }
+.sit-modal label { display: flex; flex-direction: column; gap: 7px; color: #bda477; font-size: 8px; letter-spacing: .16em; font-weight: 900; }
+.sit-modal input { height: 42px; padding: 0 12px; border: 1px solid #385443; border-radius: 8px; outline: none; color: #f0f5ef; background: #081b12; font-size: 12px; letter-spacing: normal; }
+.sit-modal input:focus { border-color: #d2b27c; }
+.modal-close { position: absolute; top: 12px; right: 13px; width: 28px; height: 28px; border: 0; border-radius: 50%; color: #b6c8bc; background: #213b2c; font-size: 19px; }
+.sit-modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+.sit-modal-actions .secondary-cta,.sit-modal-actions .primary-cta { min-height: 37px; }
