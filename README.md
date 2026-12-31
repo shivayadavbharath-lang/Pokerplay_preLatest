@@ -18,8 +18,8 @@ The old repositories, Render services, and databases are not modified.
   - `POST /hands/{hand_id}/actions` — turn-checked player action
 - React/Vite mobile-first table UI connected to the development API.
 - UI includes a responsive 9/10-seat layout, private-card display, board cards,
-  PokerKit-driven action availability, raise presets/custom raise-to, and a
-  local-only chat bubble preview.
+  PokerKit-driven action availability, raise presets/custom raise-to, and
+  authenticated development WebSocket chat bubbles.
 - The development API supports 9/10-seat capacity changes and Sit requests that
   enter a zero-buy-in waiting list for the next hand.
 - PokerKit regression coverage for NLHE betting, all-ins, side pots, short raises,
@@ -31,8 +31,9 @@ Hand sessions and seat tokens are currently held in process memory. They are
 intended for local API/UI integration tests only. Restarting the process clears
 hands, and this is not yet a secure multi-user production authentication system.
 The Sit request now records a seat in the next-hand waiting list, but it does not
-seat a player into an active PokerKit hand yet. Chat is still local-only; dealer-
-button positioning and owner/player dashboards are not yet connected. Do not deploy until durable persistence, real account/seat
+seat a player into an active PokerKit hand yet. Chat broadcasts between connected
+seats but is held in memory only; dealer-button positioning and owner/player
+dashboards are not yet connected. Do not deploy until durable persistence, real account/seat
 authentication, multi-device synchronization, and the remaining security checks
 are implemented.
 
