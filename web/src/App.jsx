@@ -1,0 +1,345 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+
+const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000";
+const QUICK_PHRASES = ["Good luck", "Nice hand", "Thinking", "Well played"];
+
+function displayCard(code) {
+  if (!code) return "";
+  const rank = code[0] === "T" ? "10" : code[0];
+  const suit = { s: "♠", h: "♥", d: "♦", c: "♣" }[code[1]] || code[1];
+  return { rank, suit, red: code[1] === "h" || code[1] === "d" };
+}
+
+function PlayingCard({ code, back = false }) {
+  if (back) return <span className="playing-card card-back" aria-label="Hidden card" />;
+  const card = displayCard(code);
+  if (!card) return null;
+  return (
+    <span className={`playing-card ${card.red ? "red-card" : "black-card"}`}>
+      <b>{card.rank}</b><span>{card.suit}</span>
+    </span>
+  );
+}
+
+async function readJson(response) {
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(body.detail || `Request failed (${response.status})`);
+  }
+  return body;
+}
+
+export default function App() {
+  const [hand, setHand] = useState(null);
+  const [view, setView] = useState(null);
+  const [selectedSeat, setSelectedSeat] = useState("0");
+  const [capacity, setCapacity] = useState(9);
+  const [raiseTarget, setRaiseTarget] = useState("");
+  const [chatText, setChatText] = useState("");
+  const [messages, setMessages] = useState([]);
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const started = useRef(false);
+  const chatEnd = useRef(null);
+
+  const loadPlayerView = useCallback(async (handData, seat) => {
+    const token = handData?.seat_tokens?.[String(seat)];
+    if (!token) return;
+    const response = await fetch(`${API_BASE}/hands/${handData.hand_id}/view`, {
+      headers: { "X-Seat-Token": token },
+    });
+    const data = await readJson(response);
+    setView(data);
+  }, []);
+
+  const createTestHand = useCallback(async () => {
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch(`${API_BASE}/hands`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          player_count: 2,
+          starting_stack: 1_000,
+          small_blind: 5,
+          big_blind: 10,
+        }),
+      });
+      const data = await readJson(response);
+      setHand(data);
+      const firstSeat = String(data.state.actor_index ?? 0);
+      setSelectedSeat(firstSeat);
+      await loadPlayerView(data, firstSeat);
+      setRaiseTarget("");
+      setMessages([]);
+    } catch (err) {
+      setHand(null);
+      setView(null);
+      setError(`${err.message}. Start the FastAPI server at ${API_BASE} to connect a test hand.`);
+    } finally {
+      setBusy(false);
+    }
+  }, [loadPlayerView]);
+
+  useEffect(() => {
+    if (!started.current) {
+      started.current = true;
+      createTestHand();
+    }
+  }, [createTestHand]);
+
+  useEffect(() => {
+    chatEnd.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }, [messages]);
+
+  const seats = useMemo(() => {
+    return Array.from({ length: capacity }, (_, index) => {
+      const angle = (index / capacity) * Math.PI * 2 - Math.PI / 2;
+      return {
+        index,
+        left: `${50 + 43 * Math.cos(angle)}%`,
+        top: `${50 + 42 * Math.sin(angle)}%`,
+      };
+    });
+  }, [capacity]);
+
+  const currentActor = view?.actor_index;
+  const isMyTurn = view && currentActor !== null && Number(selectedSeat) === currentActor;
+  const canCheckCall = Boolean(view?.legal_actions?.check_or_call);
+  const canFold = Boolean(view?.legal_actions?.fold);
+  const canRaise = Boolean(view?.legal_actions?.raise_to);
+  const toCall = view?.to_call ?? 0;
+  const minRaise = view?.raise_to?.minimum ?? 0;
+  const maxRaise = view?.raise_to?.maximum ?? 0;
+
+  const chooseSeat = async (seat) => {
+    setSelectedSeat(String(seat));
+    setNotice("");
+    if (hand) {
+      try {
+        await loadPlayerView(hand, String(seat));
+      } catch (err) {
+        setError(err.message);
+      }
+    }
+  };
+
+  const submitAction = async (action, amount) => {
+    if (!hand || !isMyTurn || busy) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const token = hand.seat_tokens[String(selectedSeat)];
+      const response = await fetch(`${API_BASE}/hands/${hand.hand_id}/actions`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Seat-Token": token,
+        },
+        body: JSON.stringify({ action, ...(amount ? { amount } : {}) }),
+      });
+      const data = await readJson(response);
+      setView(data);
+      setRaiseTarget("");
+    } catch (err) {
+      setError(err.message);
+      try {
+        await loadPlayerView(hand, selectedSeat);
+      } catch {
+        // Preserve the original action error.
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const setPreset = (percentage) => {
+    if (!view?.raise_to) return;
+    const pot = Math.max(1, view.total_pot || 1);
+    const current = view.current_bet || 0;
+    const increment = percentage === "pot"
+      ? pot
+      : Math.ceil((pot * percentage) / 100);
+    const target = Math.max(minRaise, Math.min(maxRaise, current + increment));
+    setRaiseTarget(String(target));
+  };
+
+  const sendChat = (message) => {
+    const clean = message.trim();
+    if (!clean) return;
+    setMessages((current) => [
+      ...current,
+      { id: `${Date.now()}-${current.length}`, seat: Number(selectedSeat), text: clean },
+    ]);
+    setChatText("");
+  };
+
+  const board = view?.board || [];
+  const ownCards = view?.hole_cards || [];
+
+  return (
+    <main className="app-shell">
+      <header className="topbar">
+        <div className="brand-lockup">
+          <div className="brand-mark">P</div>
+          <div>
+            <div className="brand-name">PokerPlay <span>Premium</span></div>
+            <div className="brand-subtitle">POKERKIT ENGINE</div>
+          </div>
+        </div>
+        <div className="table-meta">
+          <span className="live-dot" />
+          <span>{view?.status === "complete" ? "HAND COMPLETE" : "TEST TABLE"}</span>
+          <span className="meta-divider">·</span>
+          <span>{view ? `${view.total_pot ?? 0} pot` : "Connecting…"}</span>
+        </div>
+        <div className="top-actions">
+          <label className="seat-picker">
+            <span>VIEW SEAT</span>
+            <select value={selectedSeat} onChange={(event) => chooseSeat(event.target.value)} disabled={!hand}>
+              {Object.keys(hand?.seat_tokens || { 0: "", 1: "" }).map((seat) => (
+                <option value={seat} key={seat}>Seat {Number(seat) + 1}</option>
+              ))}
+            </select>
+          </label>
+          <button className="new-hand-button" onClick={createTestHand} disabled={busy}>
+            {busy ? "Please wait…" : "New test hand"}
+          </button>
+        </div>
+      </header>
+
+      {error && <div className="error-banner" role="status">{error}</div>}
+      {notice && <div className="notice-banner" role="status">{notice}</div>}
+
+      <section className="table-stage" aria-label="Poker table">
+        <div className="felt">
+          <div className="felt-inner">
+            <div className="table-brand">POKERPLAY</div>
+            <div className="board-area">
+              <div className="pot-label">POT</div>
+              <div className="pot-value">{view?.total_pot ?? "—"}</div>
+              <div className="community-cards">
+                {board.length
+                  ? board.map((card, index) => <PlayingCard code={card} key={`${card}-${index}`} />)
+                  : <span className="board-placeholder">COMMUNITY CARDS</span>}
+              </div>
+              {view?.status === "complete" && <div className="hand-result">HAND COMPLETE</div>}
+            </div>
+            <div className="table-rail-label">NO-LIMIT TEXAS HOLD’EM</div>
+          </div>
+        </div>
+
+        {seats.map((position) => {
+          const index = position.index;
+          const active = index < 2;
+          const selected = Number(selectedSeat) === index;
+          const acting = currentActor === index;
+          const cards = selected ? ownCards : [];
+          const stack = view?.stacks?.[index];
+          const message = [...messages].reverse().find((item) => item.seat === index);
+          return (
+            <div
+              className={`seat-position ${active ? "occupied" : "empty"} ${selected ? "selected" : ""} ${acting ? "acting" : ""}`}
+              key={index}
+              style={{ left: position.left, top: position.top }}
+            >
+              {message && <div className="speech-bubble">{message.text}</div>}
+              <button
+                className="seat-card"
+                onClick={() => active ? chooseSeat(index) : setNotice("Additional seating and waiting-list admission are the next backend phase.")}
+                aria-label={active ? `View seat ${index + 1}` : `Request seat ${index + 1}`}
+              >
+                <div className="avatar">{active ? (index === Number(selectedSeat) ? "YOU" : "P" + (index + 1)) : "+"}</div>
+                <div className="seat-name">{active ? (selected ? "You" : `Player ${index + 1}`) : "Open seat"}</div>
+                <div className="seat-stack">{active ? (stack ?? "—") : "—"}</div>
+                {active && <div className="seat-status">{acting ? "TO ACT" : selected ? "YOUR SEAT" : "SEATED"}</div>}
+              </button>
+              {active && (
+                <div className="hole-cards">
+                  {selected && cards.length
+                    ? cards.map((card, cardIndex) => <PlayingCard code={card} key={`${card}-${cardIndex}`} />)
+                    : <><PlayingCard back /><PlayingCard back /></>}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </section>
+
+      <section className="control-dock">
+        <div className="action-panel">
+          <div className="turn-caption">
+            <span className={isMyTurn ? "turn-active" : ""}>{isMyTurn ? "YOUR TURN" : currentActor === null ? "NO ACTIVE TURN" : `SEAT ${currentActor + 1} TO ACT`}</span>
+            <span>{toCall > 0 ? `TO CALL ${toCall}` : "NO BET TO CALL"}</span>
+          </div>
+          <div className="action-buttons">
+            <button className="action-button fold-button" disabled={!isMyTurn || !canFold || busy} onClick={() => submitAction("fold")}>Fold</button>
+            <button className="action-button check-button" disabled={!isMyTurn || !canCheckCall || busy} onClick={() => submitAction(toCall > 0 ? "call" : "check")}>
+              {toCall > 0 ? `Call ${toCall}` : "Check"}
+            </button>
+            <div className="raise-controls">
+              <div className="raise-presets">
+                <button disabled={!isMyTurn || !canRaise || busy} onClick={() => setPreset(30)}>30%</button>
+                <button disabled={!isMyTurn || !canRaise || busy} onClick={() => setPreset(50)}>50%</button>
+                <button disabled={!isMyTurn || !canRaise || busy} onClick={() => setPreset(80)}>80%</button>
+                <button disabled={!isMyTurn || !canRaise || busy} onClick={() => setPreset("pot")}>Pot</button>
+              </div>
+              <div className="raise-submit">
+                <input
+                  type="number"
+                  min={minRaise || 1}
+                  max={maxRaise || undefined}
+                  placeholder={canRaise ? `${minRaise}–${maxRaise}` : "Raise to"}
+                  value={raiseTarget}
+                  onChange={(event) => setRaiseTarget(event.target.value)}
+                  disabled={!isMyTurn || !canRaise || busy}
+                  aria-label="Raise to amount"
+                />
+                <button
+                  disabled={!isMyTurn || !canRaise || busy || !raiseTarget || Number(raiseTarget) < minRaise || Number(raiseTarget) > maxRaise}
+                  onClick={() => submitAction("raise_to", Number(raiseTarget))}
+                >
+                  Raise
+                </button>
+              </div>
+            </div>
+          </div>
+          <div className="dock-footnote">
+            {view ? `Blinds 5 / 10 · Stack ${view.stacks?.[Number(selectedSeat)] ?? "—"}` : "Connect the API to enable actions"}
+            <span>Legal actions and betting limits come from PokerKit.</span>
+          </div>
+        </div>
+
+        <aside className="chat-panel">
+          <div className="chat-heading">
+            <span>TABLE CHAT</span>
+            <span className="local-tag">LOCAL PREVIEW</span>
+          </div>
+          <div className="quick-phrases">
+            {QUICK_PHRASES.map((phrase) => (
+              <button key={phrase} onClick={() => sendChat(phrase)}>{phrase}</button>
+            ))}
+          </div>
+          <form className="chat-compose" onSubmit={(event) => { event.preventDefault(); sendChat(chatText); }}>
+            <input value={chatText} onChange={(event) => setChatText(event.target.value)} placeholder="Say something…" maxLength={120} />
+            <button type="submit" disabled={!chatText.trim()}>Send</button>
+          </form>
+          <div className="chat-history" ref={chatEnd}>
+            {messages.length === 0 ? "Messages appear above your seat." : messages.slice(-3).map((message) => (
+              <div className="chat-line" key={message.id}><b>Seat {message.seat + 1}:</b> {message.text}</div>
+            ))}
+          </div>
+        </aside>
+      </section>
+
+      <footer className="bottom-note">
+        <span>DEVELOPMENT PREVIEW</span>
+        <span>Sessions are in memory only · not a production multiplayer table yet</span>
+      </footer>
+    </main>
+  );
+}
