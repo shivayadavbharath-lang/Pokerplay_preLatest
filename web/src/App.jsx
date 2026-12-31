@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000";
+const PORTAL = import.meta.env.VITE_PORTAL || "player";
+const PORTAL_ROLE = PORTAL === "master" ? "master_owner" : PORTAL;
 const QUICK_PHRASES = ["Good luck", "Nice hand", "Thinking", "Well played"];
 
 function canonicalizeMobile(value) {
@@ -69,7 +71,7 @@ function pushTemporaryBubble(setMessages, seat, text) {
 export default function App() {
   const [hand, setHand] = useState(null);
   const [authStep, setAuthStep] = useState("login");
-  const [loginRole, setLoginRole] = useState("player");
+  const [loginRole, setLoginRole] = useState(PORTAL_ROLE);
   const [mobile, setMobile] = useState("");
   const [otp, setOtp] = useState("");
   const [profileName, setProfileName] = useState("");
@@ -318,9 +320,11 @@ export default function App() {
   if (!session) return (
     <main className="app-shell auth-shell"><header className="topbar"><div className="brand-lockup"><div className="brand-mark">P</div><div><div className="brand-name">PokerPlay <span>Premium</span></div><div className="brand-subtitle">PRIVATE POKER CLUB</div></div></div></header>
     <section className="auth-wrap"><div className="auth-card"><div className="eyebrow">WELCOME TO YOUR POKER ROOM</div><h1>{authStep === "profile" ? "Create your player profile" : authStep === "otp" ? "Verify your number" : "Your game. Your table."}</h1><p>{authStep === "profile" ? "Create your player identity before entering the lobby." : authStep === "otp" ? "Enter the temporary verification code." : "Sign in to play with friends or manage your private club."}</p>{error && <div className="auth-error">{error}</div>}
-    {authStep === "login" && <><div className="role-choice"><button className={loginRole === "player" ? "chosen" : ""} onClick={() => setLoginRole("player")}>Player</button><button className={loginRole === "owner" ? "chosen" : ""} onClick={() => setLoginRole("owner")}>Owner</button></div><label className="auth-label">MOBILE NUMBER<input value={mobile} onChange={e=>setMobile(e.target.value)} inputMode="tel" placeholder="Enter mobile number" /></label><button className="primary-cta auth-submit" onClick={continueLogin}>SEND OTP <span>↗</span></button></>}
-    {authStep === "otp" && <><label className="auth-label">6-DIGIT OTP<input value={otp} onChange={e=>setOtp(e.target.value)} inputMode="numeric" maxLength={6} placeholder="Enter code" /></label><div className="demo-code">DEMO OTP <b>123456</b></div><button className="primary-cta auth-submit" onClick={verifyDemoOtp}>VERIFY & CONTINUE <span>↗</span></button><button className="auth-back" onClick={()=>setAuthStep("login")}>Change mobile number</button></>}
-    {authStep === "profile" && <><label className="auth-label">PLAYER DISPLAY NAME<input value={profileName} onChange={e=>setProfileName(e.target.value)} placeholder="Your name at the table" /></label><label className="auth-label">CITY<input value={profileCity} onChange={e=>setProfileCity(e.target.value)} placeholder="Your city (optional)" /></label><button className="primary-cta auth-submit" onClick={savePlayerProfile}>SAVE PROFILE & CONTINUE <span>↗</span></button></>}<div className="auth-foot">Private tables · Player identity · Mobile friendly</div></div></section></main>
+    {PORTAL === "master" && <div className="notice-banner">Master Owner access is reserved for a provisioned platform administrator. Secure account verification is being implemented.</div>}
+    {PORTAL === "owner" && <div className="notice-banner">Owner access will be enabled after server-side Owner account approval and verification are connected.</div>}
+    {PORTAL === "player" && authStep === "login" && <><div className="role-choice"><button className="chosen" type="button">Player</button></div><label className="auth-label">MOBILE NUMBER<input value={mobile} onChange={e=>setMobile(e.target.value)} inputMode="tel" placeholder="Enter mobile number" /></label><button className="primary-cta auth-submit" onClick={continueLogin}>SEND OTP <span>↗</span></button></>}
+    {PORTAL === "player" && authStep === "otp" && <><label className="auth-label">6-DIGIT OTP<input value={otp} onChange={e=>setOtp(e.target.value)} inputMode="numeric" maxLength={6} placeholder="Enter code" /></label><div className="demo-code">DEMO OTP <b>123456</b></div><button className="primary-cta auth-submit" onClick={verifyDemoOtp}>VERIFY & CONTINUE <span>↗</span></button><button className="auth-back" onClick={()=>setAuthStep("login")}>Change mobile number</button></>}
+    {PORTAL === "player" && authStep === "profile" && <><label className="auth-label">PLAYER DISPLAY NAME<input value={profileName} onChange={e=>setProfileName(e.target.value)} placeholder="Your name at the table" /></label><label className="auth-label">CITY<input value={profileCity} onChange={e=>setProfileCity(e.target.value)} placeholder="Your city (optional)" /></label><button className="primary-cta auth-submit" onClick={savePlayerProfile}>SAVE PROFILE & CONTINUE <span>↗</span></button></>}<div className="auth-foot">Private tables · Player identity · Mobile friendly</div></div></section></main>
   );
   return (
     <main className="app-shell">
