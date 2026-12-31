@@ -6,6 +6,7 @@ server-side identity check. Never accept role claims from browser input.
 from __future__ import annotations
 
 import base64
+import binascii
 import hashlib
 import hmac
 import json
@@ -92,7 +93,7 @@ def verify_access_token(token: str, *, now: int | None = None) -> Principal:
         if issued > current + 60 or expires <= current or expires <= issued:
             raise ValueError("expired or invalid time")
         return Principal(payload["sub"], payload["role"], issued, expires)
-    except (KeyError, TypeError, ValueError, json.JSONDecodeError, UnicodeDecodeError) as exc:
+    except (KeyError, TypeError, ValueError, UnicodeDecodeError, binascii.Error) as exc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or expired access token",
