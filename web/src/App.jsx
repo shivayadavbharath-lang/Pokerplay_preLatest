@@ -42,6 +42,7 @@ export default function App() {
   const [view, setView] = useState(null);
   const [selectedSeat, setSelectedSeat] = useState("0");
   const [capacity, setCapacity] = useState(9);
+  const [variant, setVariant] = useState("NLHE");
   const [raiseTarget, setRaiseTarget] = useState("");
   const [chatText, setChatText] = useState("");
   const [messages, setMessages] = useState([]);
@@ -73,6 +74,7 @@ export default function App() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          variant,
           player_count: 2,
           starting_stack: 1_000,
           small_blind: 5,
@@ -97,7 +99,7 @@ export default function App() {
     } finally {
       setBusy(false);
     }
-  }, [capacity, loadPlayerView]);
+  }, [capacity, loadPlayerView, variant]);
 
   useEffect(() => {
     if (!started.current) {
@@ -284,7 +286,7 @@ export default function App() {
         </div>
         <div className="table-meta">
           <span className="live-dot" />
-          <span>{view?.status === "complete" ? "HAND COMPLETE" : "TEST TABLE"}</span>
+          <span>{view?.status === "complete" ? "HAND COMPLETE" : variant}</span>
           <span className="meta-divider">·</span>
           <span>{view ? `${view.total_pot ?? 0} pot` : "Connecting…"}</span>
         </div>
@@ -293,6 +295,14 @@ export default function App() {
             <button className={capacity === 9 ? "active" : ""} onClick={() => changeCapacity(9)}>9 seats</button>
             <button className={capacity === 10 ? "active" : ""} onClick={() => changeCapacity(10)}>10 seats</button>
           </div>
+          <label className="variant-picker">
+            <span>GAME</span>
+            <select value={variant} onChange={(event) => setVariant(event.target.value)}>
+              <option value="NLHE">Hold'em</option>
+              <option value="PLO4">PLO4</option>
+              <option value="PLO5">PLO5</option>
+            </select>
+          </label>
           <label className="seat-picker">
             <span>VIEW SEAT</span>
             <select value={selectedSeat} onChange={(event) => chooseSeat(event.target.value)} disabled={!hand}>
@@ -324,7 +334,7 @@ export default function App() {
               </div>
               {view?.status === "complete" && <div className="hand-result">HAND COMPLETE</div>}
             </div>
-            <div className="table-rail-label">NO-LIMIT TEXAS HOLD’EM</div>
+            <div className="table-rail-label">{variant === "NLHE" ? "NO-LIMIT TEXAS HOLD’EM" : `POT-LIMIT OMAHA ${variant.slice(-1)}`}</div>
           </div>
         </div>
 
