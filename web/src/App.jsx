@@ -279,13 +279,13 @@ export default function App() {
           <button className={screen === "lobby" ? "nav-active" : ""} onClick={() => setScreen("lobby")}>Lobby</button>
           <button className={screen === "table" ? "nav-active" : ""} onClick={() => hand ? setScreen("table") : setNotice("Create a table first.")}>Table</button>
         </div>
-        <div className="table-meta">
+        {screen === "table" && <div className="table-meta">
           <span className="live-dot" />
           <span>{view?.status === "complete" ? "HAND COMPLETE" : variant}</span>
           <span className="meta-divider">·</span>
           <span>{view ? `${view.total_pot ?? 0} pot` : "Connecting…"}</span>
         </div>
-        <div className="top-actions">
+        {screen === "table" && <div className="top-actions">
           <div className="capacity-switch" aria-label="Table capacity">
             <button className={capacity === 9 ? "active" : ""} onClick={() => changeCapacity(9)}>9 seats</button>
             <button className={capacity === 10 ? "active" : ""} onClick={() => changeCapacity(10)}>10 seats</button>
@@ -307,9 +307,9 @@ export default function App() {
             </select>
           </label>
           <button className="new-hand-button" onClick={createTestHand} disabled={busy}>
-            {busy ? "Please wait…" : "New test hand"}
+            {busy ? "Please wait…" : "New hand"}
           </button>
-        </div>
+        </div>}
       </header>
 
       {screen === "lobby" ? (
@@ -352,9 +352,9 @@ export default function App() {
           <div className="dashboard-grid">
             <div className="dashboard-main-card">
               <div className="card-kicker">PLAYER & OWNER SPACE</div>
-              <h3>Ready for your next hand?</h3>
-              <p>Open a PokerKit-powered demo table, choose Hold’em or Omaha, and test private cards, seat layout, betting controls and table chat.</p>
-              <button className="primary-cta compact" onClick={createTestHand} disabled={busy}>{busy ? "Creating…" : "Open demo table"} <span>↗</span></button>
+              <h3>{dashboardTab === "owner" ? "Build your private poker room" : dashboardTab === "find" ? "Discover a table to join" : "Ready for your next hand?"}</h3>
+              <p>{dashboardTab === "owner" ? "Set up a private table with your preferred game and seat capacity. Owner tools and club management are being built next." : dashboardTab === "find" ? "Browse and request seats at live tables once multiplayer discovery is connected. For now, open a demo table and test the game." : "Open a PokerKit-powered table, choose Hold’em or Omaha, and test private cards, seat layout, betting controls and chat."}</p>
+              <button className="primary-cta compact" onClick={createTestHand} disabled={busy}>{busy ? "Creating…" : dashboardTab === "owner" ? "Create private table" : dashboardTab === "find" ? "Open demo table" : "Play a hand"} <span>↗</span></button>
             </div>
             <div className="dashboard-stat-card"><span>GAME FORMATS</span><b>03</b><small>Hold’em · PLO4 · PLO5</small></div>
             <div className="dashboard-stat-card"><span>TABLE CAPACITY</span><b>2–10</b><small>Flexible seat layout</small></div>
