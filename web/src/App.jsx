@@ -284,7 +284,7 @@ export default function App() {
           <span>{view?.status === "complete" ? "HAND COMPLETE" : variant}</span>
           <span className="meta-divider">·</span>
           <span>{view ? `${view.total_pot ?? 0} pot` : "Connecting…"}</span>
-        </div>
+        </div>}
         {screen === "table" && <div className="top-actions">
           <div className="capacity-switch" aria-label="Table capacity">
             <button className={capacity === 9 ? "active" : ""} onClick={() => changeCapacity(9)}>9 seats</button>
