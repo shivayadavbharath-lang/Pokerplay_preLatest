@@ -409,10 +409,7 @@ export default function App() {
                 onClick={() => active ? chooseSeat(index) : waiting ? setNotice(`Seat ${index + 1} is waiting for the next hand.`) : (setSitTarget(index), setSitName(""))}
                 aria-label={active ? `View seat ${index + 1}` : `Request seat ${index + 1}`}
               >
-                <div className="seat-avatar-row">
-                  <div className="avatar">{active ? (index === Number(selectedSeat) ? "YOU" : "P" + (index + 1)) : "+"}</div>
-                  {view?.button_index === index && <span className="dealer-button" title="Dealer button">D</span>}
-                </div>
+                <div className="avatar">{active ? (index === Number(selectedSeat) ? "YOU" : "P" + (index + 1)) : "+"}</div>
                 <div className="seat-name">{active ? (selected ? "You" : `Player ${index + 1}`) : waiting ? waiting.player_name : "Open seat"}</div>
                 <div className="seat-stack">{active ? (stack ?? "—") : waiting ? "WAITING" : "—"}</div>
                 {!active && <div className="sit-tag">{waiting ? "NEXT HAND" : "SIT"}</div>}
