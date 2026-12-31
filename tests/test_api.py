@@ -47,6 +47,7 @@ def test_active_table_discovery_lists_open_seats_without_private_cards():
     assert first["hand_id"] in by_id
     assert second["hand_id"] in by_id
     assert by_id[first["hand_id"]]["variant"] == "PLO4"
+    assert by_id[first["hand_id"]]["minimum_buy_in"] == 100
     assert by_id[first["hand_id"]]["players_seated"] == 2
     assert by_id[first["hand_id"]]["available_seats"] == list(range(2, 9))
     assert by_id[second["hand_id"]]["table_capacity"] == 10
@@ -197,7 +198,7 @@ def test_sit_request_adds_player_to_waiting_list_with_zero_buy_in():
 
     response = client.post(
         f"/hands/{hand_id}/sit",
-        json={"seat_index": 3, "player_name": "New Player"},
+        json={"seat_index": 3, "player_name": "New Player", "buy_in": 100},
     )
 
     assert response.status_code == 200
@@ -205,7 +206,7 @@ def test_sit_request_adds_player_to_waiting_list_with_zero_buy_in():
     assert request["seat_index"] == 3
     assert request["player_name"] == "New Player"
     assert request["status"] == "waiting_for_next_hand"
-    assert request["buy_in"] == 0
+    assert request["buy_in"] == 100
     assert request["request_token"]
 
     table = client.get(f"/hands/{hand_id}/table").json()
@@ -215,7 +216,7 @@ def test_sit_request_adds_player_to_waiting_list_with_zero_buy_in():
             "seat_index": 3,
             "player_name": "New Player",
             "status": "waiting_for_next_hand",
-            "buy_in": 0,
+            "buy_in": 100,
         }
     ]
     assert "request_token" not in table["waiting_list"][0]
@@ -227,11 +228,11 @@ def test_sit_request_rejects_occupied_or_already_requested_seats():
 
     occupied = client.post(
         f"/hands/{hand_id}/sit",
-        json={"seat_index": 0},
+        json={"seat_index": 0, "buy_in": 100},
     )
     first_request = client.post(
         f"/hands/{hand_id}/sit",
-        json={"seat_index": 4},
+        json={"seat_index": 4, "buy_in": 100},
     )
     duplicate = client.post(
         f"/hands/{hand_id}/sit",
@@ -241,6 +242,16 @@ def test_sit_request_rejects_occupied_or_already_requested_seats():
     assert occupied.status_code == 409
     assert first_request.status_code == 200
     assert duplicate.status_code == 409
+
+
+def test_seat_request_rejects_buy_in_below_owner_minimum():
+    hand = client.post("/hands", json={"player_count": 2, "minimum_buy_in": 300}).json()
+    rejected = client.post(f"/hands/{hand['hand_id']}/sit", json={"seat_index": 2, "player_name": "Player", "buy_in": 299})
+    accepted = client.post(f"/hands/{hand['hand_id']}/sit", json={"seat_index": 2, "player_name": "Player", "buy_in": 300})
+    assert rejected.status_code == 422
+    assert "minimum buy-in" in rejected.json()["detail"]
+    assert accepted.status_code == 200
+    assert accepted.json()["buy_in"] == 300
 
 
 def test_table_capacity_can_change_from_nine_to_ten():
@@ -253,7 +264,7 @@ def test_table_capacity_can_change_from_nine_to_ten():
     )
     sit = client.post(
         f"/hands/{hand_id}/sit",
-        json={"seat_index": 9},
+        json={"seat_index": 9, "buy_in": 100},
     )
     table = client.get(f"/hands/{hand_id}/table").json()
 
@@ -274,7 +285,7 @@ def test_table_capacity_cannot_drop_below_active_players_or_waiting_seats():
     )
     client.post(
         f"/hands/{hand_id}/sit",
-        json={"seat_index": 8},
+        json={"seat_index": 8, "buy_in": 100},
     )
     too_small_for_waiting = client.post(
         f"/hands/{hand_id}/capacity",
