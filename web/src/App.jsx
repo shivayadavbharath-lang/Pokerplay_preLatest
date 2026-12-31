@@ -3,6 +3,35 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000";
 const QUICK_PHRASES = ["Good luck", "Nice hand", "Thinking", "Well played"];
 
+function canonicalizeMobile(value) {
+  const digits = String(value || "").replace(/\\D/g, "");
+  return digits.length === 12 && digits.startsWith("91") ? digits.slice(2) : digits;
+}
+
+function findAndMigratePlayerProfile(mobileNumber) {
+  const canonical = canonicalizeMobile(mobileNumber);
+  const prefix = "pokerplay-profile-";
+  const canonicalKey = prefix + canonical;
+  let profile = null;
+  try {
+    profile = JSON.parse(localStorage.getItem(canonicalKey) || "null");
+    const aliases = [];
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const key = localStorage.key(i);
+      if (!key || !key.startsWith(prefix) || key === canonicalKey) continue;
+      if (canonicalizeMobile(key.slice(prefix.length)) === canonical) {
+        aliases.push(key);
+        if (!profile) {
+          try { profile = JSON.parse(localStorage.getItem(key) || "null"); } catch {}
+        }
+      }
+    }
+    if (profile) localStorage.setItem(canonicalKey, JSON.stringify(profile));
+    aliases.forEach((key) => localStorage.removeItem(key));
+  } catch {}
+  return profile;
+}
+
 function displayCard(code) {
   if (!code) return "";
   const rank = code[0] === "T" ? "10" : code[0];
@@ -277,10 +306,10 @@ export default function App() {
   const continueLogin = () => { if (!/^\d{10,15}$/.test(normalizedMobile) || (normalizedMobile.length === 12 && !normalizedMobile.startsWith("91"))) { setError("Enter a valid mobile number."); return; } setMobile(canonicalMobile); setError(""); setAuthStep("otp"); };
   const verifyDemoOtp = () => {
     if (otp !== "123456") { setError("Incorrect demo code. Please try again."); return; } setError("");
-    if (loginRole === "player") { let saved = null; try { saved = JSON.parse(localStorage.getItem("pokerplay-profile-" + canonicalMobile) || "null"); } catch {} if (!saved) { setAuthStep("profile"); return; } const next = { role:"player", mobile:canonicalMobile, profile:saved }; localStorage.setItem("pokerplay-demo-session",JSON.stringify(next)); setSession(next); setDashboardTab("player"); }
+    if (loginRole === "player") { const saved = findAndMigratePlayerProfile(canonicalMobile); if (!saved) { setAuthStep("profile"); return; } const next = { role:"player", mobile:canonicalMobile, profile:saved }; localStorage.setItem("pokerplay-demo-session",JSON.stringify(next)); setSession(next); setDashboardTab("player"); }
     else { const next = { role:"owner", mobile:canonicalMobile }; localStorage.setItem("pokerplay-demo-session",JSON.stringify(next)); setSession(next); setDashboardTab("owner"); }
   };
-  const savePlayerProfile = () => { if (!profileName.trim()) { setError("Enter your player display name."); return; } const profile = { displayName:profileName.trim(), city:profileCity.trim(), playerId:"PP-" + canonicalMobile.replace(/\D/g,"").slice(-6) }; localStorage.setItem("pokerplay-profile-" + mobile,JSON.stringify(profile)); const next = { role:"player",mobile:canonicalMobile,profile }; localStorage.setItem("pokerplay-demo-session",JSON.stringify(next)); setSession(next); setDashboardTab("player"); setError(""); };
+  const savePlayerProfile = () => { if (!profileName.trim()) { setError("Enter your player display name."); return; } const profile = { displayName:profileName.trim(), city:profileCity.trim(), playerId:"PP-" + canonicalMobile.replace(/\D/g,"").slice(-6) }; localStorage.setItem("pokerplay-profile-" + canonicalMobile,JSON.stringify(profile)); const next = { role:"player",mobile:canonicalMobile,profile }; localStorage.setItem("pokerplay-demo-session",JSON.stringify(next)); setSession(next); setDashboardTab("player"); setError(""); };
   const signOut = () => { localStorage.removeItem("pokerplay-demo-session"); setSession(null); setHand(null); setView(null); setScreen("lobby"); setAuthStep("login"); setOtp(""); setMobile(""); };
   if (!session) return (
     <main className="app-shell auth-shell"><header className="topbar"><div className="brand-lockup"><div className="brand-mark">P</div><div><div className="brand-name">PokerPlay <span>Premium</span></div><div className="brand-subtitle">PRIVATE POKER CLUB</div></div></div></header>
