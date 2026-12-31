@@ -1,4 +1,5 @@
 from fastapi.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
 
 from app.main import app
 
@@ -256,3 +257,53 @@ def test_table_capacity_cannot_drop_below_active_players_or_waiting_seats():
 
     assert too_small_for_active.status_code == 422
     assert too_small_for_waiting.status_code == 422
+
+
+
+def test_table_chat_broadcasts_messages_between_authenticated_seats():
+    hand = create_two_player_hand()
+    hand_id = hand["hand_id"]
+    tokens = hand["seat_tokens"]
+
+    with client.websocket_connect(
+        f"/hands/{hand_id}/chat?seat_token={tokens['0']}"
+    ) as seat_zero:
+        with client.websocket_connect(
+            f"/hands/{hand_id}/chat?seat_token={tokens['1']}"
+        ) as seat_one:
+            seat_zero.send_json({"text": "Good luck"})
+            from_sender = seat_zero.receive_json()
+            from_other_player = seat_one.receive_json()
+
+    assert from_sender == {
+        "type": "chat",
+        "seat": 0,
+        "text": "Good luck",
+    }
+    assert from_other_player == from_sender
+
+
+def test_table_chat_rejects_invalid_seat_token():
+    hand = create_two_player_hand()
+
+    with pytest.raises(WebSocketDisconnect) as disconnected:
+        with client.websocket_connect(
+            f"/hands/{hand['hand_id']}/chat?seat_token=invalid"
+        ):
+            pass
+
+    assert disconnected.value.code == 4401
+
+
+def test_table_chat_limits_message_length():
+    hand = create_two_player_hand()
+    token = hand["seat_tokens"]["0"]
+
+    with client.websocket_connect(
+        f"/hands/{hand['hand_id']}/chat?seat_token={token}"
+    ) as socket:
+        socket.send_json({"text": "x" * 121})
+        response = socket.receive_json()
+
+    assert response["type"] == "error"
+    assert "120 characters" in response["detail"]
