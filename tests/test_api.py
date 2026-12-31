@@ -146,3 +146,18 @@ def test_unknown_hand_returns_not_found():
     response = client.get("/hands/not-a-real-hand")
 
     assert response.status_code == 404
+
+
+
+def test_local_vite_frontend_can_make_cors_preflight_request():
+    response = client.options(
+        "/hands",
+        headers={
+            "Origin": "http://localhost:5173",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "content-type",
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == "http://localhost:5173"
