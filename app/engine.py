@@ -209,7 +209,6 @@ def get_public_hand_state(state) -> dict:
     result = {
         "status": "active" if state.status else "complete",
         "actor_index": actor_index,
-        "button_index": state.button_index,
         "stacks": list(state.stacks),
         "current_bet": max(state.bets, default=0),
         "actor_bet": state.bets[actor_index] if actor_index is not None else None,
