@@ -14,6 +14,8 @@ from uuid import uuid4
 class HandSession:
     state: object
     seat_tokens: dict[str, int]
+    table_capacity: int
+    waiting_list: list[dict] = field(default_factory=list)
     lock: RLock = field(default_factory=RLock)
 
 
@@ -22,7 +24,7 @@ class HandSessionStore:
         self._sessions: dict[str, HandSession] = {}
         self._lock = RLock()
 
-    def create(self, state) -> tuple[str, HandSession, dict[str, str]]:
+    def create(self, state, table_capacity: int) -> tuple[str, HandSession, dict[str, str]]:
         hand_id = str(uuid4())
         tokens = {
             str(index): token_urlsafe(32)
@@ -31,6 +33,7 @@ class HandSessionStore:
         session = HandSession(
             state=state,
             seat_tokens={token: int(index) for index, token in tokens.items()},
+            table_capacity=table_capacity,
         )
         with self._lock:
             self._sessions[hand_id] = session
@@ -45,6 +48,39 @@ class HandSessionStore:
         if not token:
             return None
         return session.seat_tokens.get(token)
+
+    @staticmethod
+    def change_capacity(session: HandSession, table_capacity: int) -> None:
+        if not 2 <= table_capacity <= 10:
+            raise ValueError("table_capacity must be between 2 and 10")
+        if table_capacity < len(session.state.stacks):
+            raise ValueError("capacity cannot be smaller than the number of active players")
+        if any(item["seat_index"] >= table_capacity for item in session.waiting_list):
+            raise ValueError("capacity would exclude a player on the waiting list")
+        session.table_capacity = table_capacity
+
+    @staticmethod
+    def request_seat(
+        session: HandSession,
+        seat_index: int,
+        player_name: str,
+    ) -> dict:
+        if not 0 <= seat_index < session.table_capacity:
+            raise ValueError("seat_index is outside the table capacity")
+        if seat_index < len(session.state.stacks):
+            raise ValueError("that seat is already occupied")
+        if any(item["seat_index"] == seat_index for item in session.waiting_list):
+            raise ValueError("that seat already has a waiting request")
+
+        request = {
+            "seat_index": seat_index,
+            "player_name": player_name,
+            "status": "waiting_for_next_hand",
+            "buy_in": 0,
+            "request_token": token_urlsafe(24),
+        }
+        session.waiting_list.append(request)
+        return request
 
 
 HAND_SESSIONS = HandSessionStore()
