@@ -161,3 +161,98 @@ def test_local_vite_frontend_can_make_cors_preflight_request():
 
     assert response.status_code == 200
     assert response.headers["access-control-allow-origin"] == "http://localhost:5173"
+
+
+
+def test_sit_request_adds_player_to_waiting_list_with_zero_buy_in():
+    hand = create_two_player_hand()
+    hand_id = hand["hand_id"]
+
+    response = client.post(
+        f"/hands/{hand_id}/sit",
+        json={"seat_index": 3, "player_name": "New Player"},
+    )
+
+    assert response.status_code == 200
+    request = response.json()
+    assert request["seat_index"] == 3
+    assert request["player_name"] == "New Player"
+    assert request["status"] == "waiting_for_next_hand"
+    assert request["buy_in"] == 0
+    assert request["request_token"]
+
+    table = client.get(f"/hands/{hand_id}/table").json()
+    assert table["table_capacity"] == 9
+    assert table["waiting_list"] == [
+        {
+            "seat_index": 3,
+            "player_name": "New Player",
+            "status": "waiting_for_next_hand",
+            "buy_in": 0,
+        }
+    ]
+    assert "request_token" not in table["waiting_list"][0]
+
+
+def test_sit_request_rejects_occupied_or_already_requested_seats():
+    hand = create_two_player_hand()
+    hand_id = hand["hand_id"]
+
+    occupied = client.post(
+        f"/hands/{hand_id}/sit",
+        json={"seat_index": 0},
+    )
+    first_request = client.post(
+        f"/hands/{hand_id}/sit",
+        json={"seat_index": 4},
+    )
+    duplicate = client.post(
+        f"/hands/{hand_id}/sit",
+        json={"seat_index": 4},
+    )
+
+    assert occupied.status_code == 409
+    assert first_request.status_code == 200
+    assert duplicate.status_code == 409
+
+
+def test_table_capacity_can_change_from_nine_to_ten():
+    hand = create_two_player_hand()
+    hand_id = hand["hand_id"]
+
+    response = client.post(
+        f"/hands/{hand_id}/capacity",
+        json={"table_capacity": 10},
+    )
+    sit = client.post(
+        f"/hands/{hand_id}/sit",
+        json={"seat_index": 9},
+    )
+    table = client.get(f"/hands/{hand_id}/table").json()
+
+    assert response.status_code == 200
+    assert response.json()["table_capacity"] == 10
+    assert sit.status_code == 200
+    assert table["table_capacity"] == 10
+    assert table["waiting_list"][0]["seat_index"] == 9
+
+
+def test_table_capacity_cannot_drop_below_active_players_or_waiting_seats():
+    hand = create_two_player_hand()
+    hand_id = hand["hand_id"]
+
+    too_small_for_active = client.post(
+        f"/hands/{hand_id}/capacity",
+        json={"table_capacity": 1},
+    )
+    client.post(
+        f"/hands/{hand_id}/sit",
+        json={"seat_index": 8},
+    )
+    too_small_for_waiting = client.post(
+        f"/hands/{hand_id}/capacity",
+        json={"table_capacity": 8},
+    )
+
+    assert too_small_for_active.status_code == 422
+    assert too_small_for_waiting.status_code == 422
