@@ -15,6 +15,7 @@ from pydantic import BaseModel, Field
 from app.engine import (
     apply_player_action,
     create_holdem_state,
+    create_omaha_state,
     get_player_hand_state,
     get_public_hand_state,
 )
@@ -40,6 +41,7 @@ app.add_middleware(
 
 
 class NewHandRequest(BaseModel):
+    variant: Literal["NLHE", "PLO4", "PLO5"] = "NLHE"
     player_count: int = Field(default=2, ge=2, le=10)
     starting_stack: int = Field(default=1_000, gt=0)
     small_blind: int = Field(default=5, gt=0)
@@ -80,7 +82,7 @@ def health():
     return {
         "status": "ok",
         "engine": "PokerKit",
-        "variant": "No-Limit Texas Hold'em",
+        "supported_variants": ["NLHE", "PLO4", "PLO5"],
     }
 
 
@@ -90,12 +92,21 @@ def create_hand(request: NewHandRequest):
         raise HTTPException(status_code=422, detail="player_count cannot exceed table_capacity")
 
     try:
-        state = create_holdem_state(
-            player_count=request.player_count,
-            starting_stack=request.starting_stack,
-            small_blind=request.small_blind,
-            big_blind=request.big_blind,
-        )
+        if request.variant == "NLHE":
+            state = create_holdem_state(
+                player_count=request.player_count,
+                starting_stack=request.starting_stack,
+                small_blind=request.small_blind,
+                big_blind=request.big_blind,
+            )
+        else:
+            state = create_omaha_state(
+                variant=request.variant,
+                player_count=request.player_count,
+                starting_stack=request.starting_stack,
+                small_blind=request.small_blind,
+                big_blind=request.big_blind,
+            )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
@@ -104,7 +115,7 @@ def create_hand(request: NewHandRequest):
         "hand_id": hand_id,
         "status": "created",
         "engine": "PokerKit",
-        "variant": "No-Limit Texas Hold'em",
+        "variant": request.variant,
         "player_count": request.player_count,
         "table_capacity": request.table_capacity,
         "seat_tokens": seat_tokens,
