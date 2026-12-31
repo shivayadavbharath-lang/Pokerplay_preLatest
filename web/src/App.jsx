@@ -499,7 +499,7 @@ export default function App() {
           </div>
           <div className="dock-footnote">
             {view ? `Blinds 5 / 10 · Stack ${view.stacks?.[Number(selectedSeat)] ?? "—"}` : "Connect the API to enable actions"}
-            <span>Legal actions and betting limits come from PokerKit.</span>
+            <span>Legal actions and betting limits are checked automatically.</span>
           </div>
         </div>
 
