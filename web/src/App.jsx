@@ -272,13 +272,15 @@ export default function App() {
   const board = view?.board || [];
   const ownCards = view?.hole_cards || [];
 
-  const continueLogin = () => { if (!/^\\+?[0-9]{10,15}$/.test(mobile.replace(/[\\s-]/g, ""))) { setError("Enter a valid mobile number."); return; } setError(""); setAuthStep("otp"); };
+  const normalizedMobile = mobile.replace(/[\s-]/g, "").replace(/^\+/, "");
+  const canonicalMobile = normalizedMobile.length === 12 && normalizedMobile.startsWith("91") ? normalizedMobile.slice(2) : normalizedMobile;
+  const continueLogin = () => { if (!/^\d{10,15}$/.test(normalizedMobile) || (normalizedMobile.length === 12 && !normalizedMobile.startsWith("91"))) { setError("Enter a valid mobile number."); return; } setMobile(canonicalMobile); setError(""); setAuthStep("otp"); };
   const verifyDemoOtp = () => {
     if (otp !== "123456") { setError("Incorrect demo code. Please try again."); return; } setError("");
-    if (loginRole === "player") { let saved = null; try { saved = JSON.parse(localStorage.getItem("pokerplay-profile-" + mobile) || "null"); } catch {} if (!saved) { setAuthStep("profile"); return; } const next = { role:"player", mobile, profile:saved }; localStorage.setItem("pokerplay-demo-session",JSON.stringify(next)); setSession(next); setDashboardTab("player"); }
-    else { const next = { role:"owner", mobile }; localStorage.setItem("pokerplay-demo-session",JSON.stringify(next)); setSession(next); setDashboardTab("owner"); }
+    if (loginRole === "player") { let saved = null; try { saved = JSON.parse(localStorage.getItem("pokerplay-profile-" + canonicalMobile) || "null"); } catch {} if (!saved) { setAuthStep("profile"); return; } const next = { role:"player", mobile:canonicalMobile, profile:saved }; localStorage.setItem("pokerplay-demo-session",JSON.stringify(next)); setSession(next); setDashboardTab("player"); }
+    else { const next = { role:"owner", mobile:canonicalMobile }; localStorage.setItem("pokerplay-demo-session",JSON.stringify(next)); setSession(next); setDashboardTab("owner"); }
   };
-  const savePlayerProfile = () => { if (!profileName.trim()) { setError("Enter your player display name."); return; } const profile = { displayName:profileName.trim(), city:profileCity.trim(), playerId:"PP-" + mobile.replace(/\\D/g,"").slice(-6) }; localStorage.setItem("pokerplay-profile-" + mobile,JSON.stringify(profile)); const next = { role:"player",mobile,profile }; localStorage.setItem("pokerplay-demo-session",JSON.stringify(next)); setSession(next); setDashboardTab("player"); setError(""); };
+  const savePlayerProfile = () => { if (!profileName.trim()) { setError("Enter your player display name."); return; } const profile = { displayName:profileName.trim(), city:profileCity.trim(), playerId:"PP-" + canonicalMobile.replace(/\D/g,"").slice(-6) }; localStorage.setItem("pokerplay-profile-" + mobile,JSON.stringify(profile)); const next = { role:"player",mobile:canonicalMobile,profile }; localStorage.setItem("pokerplay-demo-session",JSON.stringify(next)); setSession(next); setDashboardTab("player"); setError(""); };
   const signOut = () => { localStorage.removeItem("pokerplay-demo-session"); setSession(null); setHand(null); setView(null); setScreen("lobby"); setAuthStep("login"); setOtp(""); setMobile(""); };
   if (!session) return (
     <main className="app-shell auth-shell"><header className="topbar"><div className="brand-lockup"><div className="brand-mark">P</div><div><div className="brand-name">PokerPlay <span>Premium</span></div><div className="brand-subtitle">PRIVATE POKER CLUB</div></div></div></header>
