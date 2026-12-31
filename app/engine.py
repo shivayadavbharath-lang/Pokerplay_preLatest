@@ -6,7 +6,7 @@ This module only validates requests against PokerKit and translates UI actions.
 
 import warnings
 
-from pokerkit import Automation, Mode, NoLimitTexasHoldem
+from pokerkit import Automation, Mode, NoLimitTexasHoldem, PotLimitOmahaHoldem
 
 
 MANUAL_DEALING_AUTOMATIONS = (
@@ -32,8 +32,14 @@ DEFAULT_AUTOMATIONS = (
     Automation.CHIPS_PULLING,
 )
 
+class PotLimitOmahaFiveCardHoldem(PotLimitOmahaHoldem):
+    """PLO5 using PokerKit's pot-limit Omaha rules and hand evaluator."""
 
-def _create_holdem_state(
+    hole_dealing_count = 5
+
+
+def _create_state(
+    game_class,
     player_count: int,
     starting_stack: int,
     small_blind: int,
@@ -47,7 +53,7 @@ def _create_holdem_state(
     if small_blind <= 0 or big_blind < small_blind:
         raise ValueError("blinds must be positive and big_blind >= small_blind")
 
-    return NoLimitTexasHoldem.create_state(
+    return game_class.create_state(
         automations,
         True,
         0,
@@ -70,7 +76,8 @@ def create_holdem_state(
     PokerKit automatically burns/deals hole cards and community cards.
     PokerKit remains responsible for the dealing and all game rules.
     """
-    return _create_holdem_state(
+    return _create_state(
+        NoLimitTexasHoldem,
         player_count,
         starting_stack,
         small_blind,
