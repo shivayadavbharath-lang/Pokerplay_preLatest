@@ -8,7 +8,7 @@ implemented.
 import os
 from typing import Literal
 
-from fastapi import FastAPI, Header, HTTPException
+from fastapi import FastAPI, Header, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
@@ -195,3 +195,62 @@ def request_table_seat(hand_id: str, request: SitRequest):
         except ValueError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
         return result
+
+
+
+@app.websocket("/hands/{hand_id}/chat")
+async def hand_chat(websocket: WebSocket, hand_id: str):
+    session = HAND_SESSIONS.get(hand_id)
+    if session is None:
+        await websocket.close(code=4404)
+        return
+
+    player_index = HAND_SESSIONS.resolve_player(
+        session,
+        websocket.query_params.get("seat_token"),
+    )
+    if player_index is None:
+        await websocket.close(code=4401)
+        return
+
+    await websocket.accept()
+    with session.lock:
+        session.connections[websocket] = player_index
+        history = list(session.chat_history[-20:])
+
+    for message in history:
+        await websocket.send_json(message)
+
+    try:
+        while True:
+            payload = await websocket.receive_json()
+            message_text = payload.get("text") if isinstance(payload, dict) else None
+            if not isinstance(message_text, str) or not message_text.strip():
+                continue
+            if len(message_text.strip()) > 120:
+                await websocket.send_json({
+                    "type": "error",
+                    "detail": "Chat messages must be 120 characters or fewer",
+                })
+                continue
+
+            message = {
+                "type": "chat",
+                "seat": player_index,
+                "text": message_text.strip(),
+            }
+            with session.lock:
+                session.chat_history.append(message)
+                recipients = list(session.connections)
+
+            for recipient in recipients:
+                try:
+                    await recipient.send_json(message)
+                except Exception:
+                    with session.lock:
+                        session.connections.pop(recipient, None)
+    except WebSocketDisconnect:
+        pass
+    finally:
+        with session.lock:
+            session.connections.pop(websocket, None)
