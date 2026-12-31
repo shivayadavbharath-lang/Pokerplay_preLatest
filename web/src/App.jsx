@@ -95,6 +95,9 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [activeTables, setActiveTables] = useState([]);
   const [tablesLoading, setTablesLoading] = useState(false);
+  const [minimumBuyIn, setMinimumBuyIn] = useState("100");
+  const [selectedTable, setSelectedTable] = useState(null);
+  const [playerBuyIn, setPlayerBuyIn] = useState("");
   const socketRef = useRef(null);
 
   const loadPlayerView = useCallback(async (handData, seat) => {
@@ -127,21 +130,28 @@ export default function App() {
     }
   }, [session?.role, dashboardTab, loadActiveTables]);
 
-  const requestJoinTable = async (table) => {
-    const seatIndex = table.available_seats?.[0];
-    if (seatIndex === undefined) return;
+  const requestJoinTable = async (table, seatIndex) => {
+    const amount = Number(playerBuyIn);
+    if (!Number.isSafeInteger(amount) || amount < table.minimum_buy_in) {
+      setError(`Minimum buy-in for this table is ${table.minimum_buy_in} chips.`);
+      return;
+    }
+    if (!table.available_seats?.includes(seatIndex)) {
+      setError("That seat is no longer available. Refresh the table.");
+      await loadActiveTables();
+      return;
+    }
     setError("");
     try {
       const response = await fetch(`${API_BASE}/hands/${table.table_id}/sit`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          seat_index: seatIndex,
-          player_name: session?.profile?.displayName || "Player",
-        }),
+        body: JSON.stringify({ seat_index: seatIndex, player_name: session?.profile?.displayName || "Player", buy_in: amount }),
       });
       await readJson(response);
-      setNotice(`Seat request sent for ${table.variant}. You are waiting for the next hand; buy-in is 0.`);
+      setNotice(`Seat ${seatIndex + 1} requested with ${amount} chips. The request is waiting for the next hand.`);
+      setSelectedTable(null);
+      setPlayerBuyIn("");
       await loadActiveTables();
     } catch (err) {
       setError(err.message || "Unable to request this seat.");
@@ -168,6 +178,7 @@ export default function App() {
           small_blind: 5,
           big_blind: 10,
           table_capacity: capacity,
+          minimum_buy_in: Number(minimumBuyIn),
         }),
       });
       const data = await readJson(response);
@@ -189,7 +200,7 @@ export default function App() {
     } finally {
       setBusy(false);
     }
-  }, [capacity, loadPlayerView, variant]);
+  }, [capacity, loadPlayerView, minimumBuyIn, variant]);
 
   useEffect(() => {
     const token = hand?.seat_tokens?.[String(selectedSeat)];
@@ -463,7 +474,12 @@ export default function App() {
               <div className="card-kicker">PLAYER & OWNER SPACE</div>
               <h3>{dashboardTab === "owner" ? "Build your private poker room" : dashboardTab === "find" ? "Discover a table to join" : "Ready for your next hand?"}</h3>
               <p>{dashboardTab === "owner" ? "Set up a private table with your preferred game and seat capacity." : dashboardTab === "find" ? "Choose an active table and request an open seat. Your request is sent to the table waiting list." : "Find a table, choose your game and enjoy private cards, betting controls and table chat."}</p>
-              {["owner", "master_owner"].includes(session.role) && <button className="primary-cta compact" onClick={createTestHand} disabled={busy}>{busy ? "Creating…" : "Create private table"} <span>↗</span></button>}
+              {["owner", "master_owner"].includes(session.role) && <>
+                <label className="auth-label">MINIMUM BUY-IN (CHIPS)
+                  <input type="number" min="1" step="1" value={minimumBuyIn} onChange={(event) => setMinimumBuyIn(event.target.value)} />
+                </label>
+                <button className="primary-cta compact" onClick={createTestHand} disabled={busy || !Number.isSafeInteger(Number(minimumBuyIn)) || Number(minimumBuyIn) < 1}>{busy ? "Creating…" : "Create private table"} <span>↗</span></button>
+              </>}
             </div>
             <div className="dashboard-stat-card"><span>GAME FORMATS</span><b>03</b><small>Hold’em · PLO4 · PLO5</small></div>
             <div className="dashboard-stat-card"><span>TABLE CAPACITY</span><b>2–10</b><small>Flexible seat layout</small></div>
@@ -485,18 +501,28 @@ export default function App() {
                   <div className="lobby-info" key={table.table_id}>
                     <div>
                       <b>{table.variant} · {table.players_seated}/{table.table_capacity} seats</b>
-                      <small>{table.waiting_count} waiting · {table.available_seats.length} open seats</small>
+                      <small>{table.waiting_count} waiting · {table.available_seats.length} open · Min buy-in {table.minimum_buy_in}</small>
                     </div>
-                    <button
-                      className="primary-cta compact"
-                      type="button"
-                      disabled={!table.available_seats.length}
-                      onClick={() => requestJoinTable(table)}
-                    >
-                      {table.available_seats.length ? "Request to Join" : "Full"}
-                    </button>
+                    <button className="primary-cta compact" type="button" onClick={() => { setSelectedTable(table); setPlayerBuyIn(String(table.minimum_buy_in)); setError(""); }}>Open Table</button>
                   </div>
                 ))}
+                {selectedTable && (
+                  <div className="dashboard-main-card">
+                    <div className="card-kicker">TABLE DETAILS</div>
+                    <h3>{selectedTable.variant} · Select your seat</h3>
+                    <p>Minimum buy-in: <b>{selectedTable.minimum_buy_in} chips</b>. Choose an available seat and enter at least this amount.</p>
+                    <label className="auth-label">YOUR BUY-IN (CHIPS)
+                      <input type="number" min={selectedTable.minimum_buy_in} step="1" value={playerBuyIn} onChange={(event) => setPlayerBuyIn(event.target.value)} />
+                    </label>
+                    <div className="hero-actions">
+                      {selectedTable.available_seats.map((seat) => (
+                        <button className="primary-cta compact" key={seat} type="button" disabled={!Number.isSafeInteger(Number(playerBuyIn)) || Number(playerBuyIn) < selectedTable.minimum_buy_in} onClick={() => requestJoinTable(selectedTable, seat)}>Select Seat {seat + 1}</button>
+                      ))}
+                      {!selectedTable.available_seats.length && <p>No seats are currently available.</p>}
+                      <button className="secondary-cta" type="button" onClick={() => setSelectedTable(null)}>Back to tables</button>
+                    </div>
+                  </div>
+                )}
               </div>
             </section>
           )}
