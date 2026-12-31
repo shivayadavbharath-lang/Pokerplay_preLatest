@@ -29,6 +29,14 @@ async function readJson(response) {
   return body;
 }
 
+function pushTemporaryBubble(setMessages, seat, text) {
+  const id = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  setMessages((current) => [...current, { id, seat, text }]);
+  window.setTimeout(() => {
+    setMessages((current) => current.filter((message) => message.id !== id));
+  }, 5_000);
+}
+
 export default function App() {
   const [hand, setHand] = useState(null);
   const [view, setView] = useState(null);
@@ -116,14 +124,7 @@ export default function App() {
       try {
         const message = JSON.parse(event.data);
         if (message.type === "chat") {
-          setMessages((current) => [
-            ...current,
-            {
-              id: `${Date.now()}-${current.length}`,
-              seat: message.seat,
-              text: message.text,
-            },
-          ]);
+          pushTemporaryBubble(setMessages, message.seat, message.text);
         } else if (message.type === "error") {
           setNotice(message.detail);
         }
@@ -262,10 +263,7 @@ export default function App() {
     if (socket && socket.readyState === WebSocket.OPEN) {
       socket.send(JSON.stringify({ text: clean }));
     } else {
-      setMessages((current) => [
-        ...current,
-        { id: `${Date.now()}-${current.length}`, seat: Number(selectedSeat), text: clean },
-      ]);
+      pushTemporaryBubble(setMessages, Number(selectedSeat), clean);
       setNotice("Chat is local-only until the table connection is restored.");
     }
     setChatText("");
@@ -427,11 +425,7 @@ export default function App() {
             <input value={chatText} onChange={(event) => setChatText(event.target.value)} placeholder="Say something…" maxLength={120} />
             <button type="submit" disabled={!chatText.trim()}>Send</button>
           </form>
-          <div className="chat-history" ref={chatEnd}>
-            {messages.length === 0 ? "Messages appear above your seat." : messages.slice(-3).map((message) => (
-              <div className="chat-line" key={message.id}><b>Seat {message.seat + 1}:</b> {message.text}</div>
-            ))}
-          </div>
+          <div className="chat-hint">Messages appear briefly above the sender's seat.</div>
         </aside>
       </section>
 
