@@ -54,6 +54,9 @@ button:disabled { cursor: not-allowed; opacity: .42; }
 .live-dot { width: 7px; height: 7px; border-radius: 50%; background: #79d6a3; box-shadow: 0 0 10px #79d6a3; }
 .meta-divider { color: #64796f; }
 .top-actions { gap: 12px; }
+.capacity-switch { display: flex; gap: 3px; padding: 3px; border: 1px solid #314b3c; border-radius: 8px; background: #0b1e17; }
+.capacity-switch button { border: 0; border-radius: 5px; padding: 6px 8px; color: #81998d; background: transparent; font-size: 9px; font-weight: 800; }
+.capacity-switch button.active { color: #172018; background: #d5b47c; }
 .seat-picker { display: flex; align-items: center; gap: 8px; color: #82998e; font-size: 9px; letter-spacing: .12em; font-weight: 800; }
 .seat-picker select {
   color: #edf5ef; background: #10251d; border: 1px solid #365545;
@@ -150,6 +153,7 @@ button:disabled { cursor: not-allowed; opacity: .42; }
 .seat-name { font-size: 10px; font-weight: 800; white-space: nowrap; }
 .seat-stack { color: #d7bd91; font-size: 10px; font-weight: 800; font-variant-numeric: tabular-nums; }
 .seat-status { color: #7fd4a4; font-size: 7px; letter-spacing: .14em; font-weight: 900; }
+.sit-tag { color: #d8bd8f; font-size: 7px; letter-spacing: .18em; font-weight: 900; }
 .hole-cards { display: flex; gap: 3px; margin-top: -3px; }
 .hole-cards .playing-card { width: 31px; height: 42px; border-radius: 4px; }
 .hole-cards .playing-card b { font-size: 13px; }
@@ -231,6 +235,8 @@ button:disabled { cursor: not-allowed; opacity: .42; }
   .table-meta { display: none; }
   .top-actions { gap: 6px; }
   .seat-picker { gap: 4px; font-size: 7px; }
+  .capacity-switch { gap: 1px; padding: 2px; }
+  .capacity-switch button { padding: 5px 5px; font-size: 7px; }
   .seat-picker select { padding: 6px 5px; font-size: 10px; }
   .new-hand-button { padding: 7px 8px; font-size: 9px; }
   .table-stage { min-height: 290px; flex: 1 1 auto; }
